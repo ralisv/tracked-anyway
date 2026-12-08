@@ -12,11 +12,22 @@
         packages = [
           pkgs.chromium
           pkgs.xvfb-run
-          (pkgs.python3.withPackages (ps: [ ps.playwright ]))
+          (pkgs.python3.withPackages (ps: [
+            ps.playwright
+            ps.pytest
+            ps.pandas
+            ps.pyarrow
+            ps.ipykernel
+            ps.papermill
+            ps.scikit-learn
+            ps.matplotlib
+          ]))
         ];
 
         # Playwright's own Chromium doesn't run on NixOS, so we use this one.
         CHROMIUM_BIN = "${pkgs.chromium}/bin/chromium";
+
+        shellHook = ''export PYTHONPATH="$PWD''${PYTHONPATH:+:$PYTHONPATH}"'';
       };
     };
 }
