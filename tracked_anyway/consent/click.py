@@ -8,6 +8,7 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 
 from tracked_anyway.consent.dialog import RULES, element, find_dialogs
+from tracked_anyway.visit import screenshot
 
 Choice = Literal["reject", "accept"]
 Dialog = dict[str, Any]
@@ -79,7 +80,7 @@ def click_through(page: Page, choice: Choice, max_clicks: int = 4) -> tuple[dict
         # Record the screen as it is now.
         found = look(page)
         steps.append({"url": page.url, "consent": found, "clicked": None})
-        shots.append(page.screenshot(type="jpeg", quality=70))
+        shots.append(screenshot(page))
 
         # Stop, or click the next thing.
         clicks = [step["clicked"] for step in steps if step["clicked"]]

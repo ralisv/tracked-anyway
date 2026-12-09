@@ -1,10 +1,12 @@
 """One visit: load a page, wait, and return its state. The network log comes from Playwright's HAR recording."""
 
+import io
 import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from PIL import Image
 from playwright.sync_api import Browser, BrowserContext, Frame, Page, Playwright, Request, Response
 from playwright.sync_api import Error as PlaywrightError
 
@@ -54,6 +56,13 @@ def frame_storage(frame: Frame) -> dict[str, Any]:
     return {"url": frame.url, "parent": frame.parent_frame and frame.parent_frame.url, **storage}
 
 
+def screenshot(page: Page) -> bytes:
+    """The visible part of the page as AVIF: about a third of a JPEG's size, with small text still sharp."""
+    out = io.BytesIO()
+    Image.open(io.BytesIO(page.screenshot())).convert("RGB").save(out, "AVIF", quality=50, speed=6)
+    return out.getvalue()
+
+
 def server_html(response: Response | None) -> str | None:
     """The page as the server sent it, before scripts changed it; None if there is no body."""
     try:
@@ -63,7 +72,7 @@ def server_html(response: Response | None) -> str | None:
 
 
 def visit(page: Page, url: str, fingerprinting: list, dwell: float = 15) -> tuple[dict[str, Any], bytes]:
-    """Loads url, waits dwell seconds, and returns the page's state and a JPEG screenshot. The state
+    """Loads url, waits dwell seconds, and returns the page's state and a screenshot. The state
     takes the fingerprinting reports so far. Request bodies are kept here, because the HAR log
     without contents drops them."""
     posts = []
@@ -94,4 +103,4 @@ def visit(page: Page, url: str, fingerprinting: list, dwell: float = 15) -> tupl
         "fingerprinting": fingerprinting.copy(),
     }
     fingerprinting.clear()
-    return state, page.screenshot(type="jpeg", quality=70)
+    return state, screenshot(page)

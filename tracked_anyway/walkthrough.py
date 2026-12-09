@@ -35,34 +35,48 @@ def branch(
 ) -> tuple[dict[str, Any], dict[str, bytes]]:
     """Records url before any choice, clicks toward choice, then loads url again and records it after.
     Fingerprinting while clicking goes to the click log. Returns the record and the screenshots: before,
-    one per click step, after."""
+    one after each click (step-<n> for click step n), after. Step 0 is the screen before."""
     before, before_shot = visit(page, url, fingerprinting, dwell)
     clicks, step_shots = click_through(page, choice)
     clicks["fingerprinting"] = fingerprinting.copy()
     fingerprinting.clear()
     after, after_shot = visit(page, url, fingerprinting, dwell)
-    shots = {"before": before_shot, **{f"step-{i}": shot for i, shot in enumerate(step_shots)}, "after": after_shot}
+    steps = {f"step-{i}": shot for i, shot in enumerate(step_shots) if i > 0}
+    shots = {"before": before_shot, **steps, "after": after_shot}
     return {"url": url, "choice": choice, "before": before, "clicks": clicks, "after": after}, shots
 
 
-def save(folder: Path, name: str, record: dict[str, Any], shots: dict[str, bytes]) -> None:
-    """Writes each screenshot to <name>-<key>.jpg, then record to <name>.json.zst. The JSON file comes
-    last, so it exists only if the branch finished."""
+def save(folder: Path, record: dict[str, Any], shots: dict[str, bytes]) -> None:
+    """Writes each screenshot to <key>.avif, replacing those of an earlier try, then record to
+    record.json.zst. The record comes last and whole (written under another name, then renamed), so it
+    exists only if the branch finished."""
+    for old in folder.glob("*.avif"):
+        old.unlink()
     for key, shot in shots.items():
-        (folder / f"{name}-{key}.jpg").write_bytes(shot)
-    (folder / f"{name}.json.zst").write_bytes(zstd.compress(json.dumps(record, ensure_ascii=False).encode()))
+        (folder / f"{key}.avif").write_bytes(shot)
+    part = folder / "record.json.zst.part"
+    part.write_bytes(zstd.compress(json.dumps(record, ensure_ascii=False).encode()))
+    part.replace(folder / "record.json.zst")
+
+
+def finished(folder: Path) -> bool:
+    return (folder / "record.json.zst").exists()
 
 
 def walk_through(browser: Browser, url: str, folder: Path, dwell: float = 15) -> dict[str, str]:
-    """Runs both branches, one after the other, each in a fresh profile, and saves them to folder,
-    with each profile's network log as <choice>.har.zip. Returns each branch's click result."""
-    folder.mkdir(parents=True, exist_ok=True)
+    """Runs both branches, one after the other, each in a fresh profile, and saves each to
+    folder/<choice>/, with the profile's network log as network.har.zip. Skips branches that finished
+    before. Returns each branch's click result."""
     results = {}
     for choice in CHOICES:
-        context, fingerprinting = new_context(browser, folder / f"{choice}.har.zip")
+        out = folder / choice
+        if finished(out):
+            continue
+        out.mkdir(parents=True, exist_ok=True)
+        context, fingerprinting = new_context(browser, out / "network.har.zip")
         record, shots = branch(context.new_page(), url, choice, fingerprinting, dwell)
         context.close()
-        save(folder, choice, record | {"versions": versions(browser)}, shots)
+        save(out, record | {"versions": versions(browser)}, shots)
         results[choice] = record["clicks"]["result"]
     return results
 
@@ -71,8 +85,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("url")
     ap.add_argument("--show", action="store_true", help="open real windows instead of hidden browsers")
+    ap.add_argument("--folder", type=Path, help="where to save (default data/raw/<host>)")
     args = ap.parse_args()
-    folder = ROOT / "data" / "raw" / urlparse(args.url).hostname
+    folder = args.folder or ROOT / "data" / "raw" / urlparse(args.url).hostname
 
     with sync_playwright() as p:
         browser = launch(p, headless=not args.show)

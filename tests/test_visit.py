@@ -20,7 +20,7 @@ def test_visit_records_page_state_and_network(fake_web, tmp_path):
     assert frames["http://site.test"]["session"] == {"b": "2"}
     assert frames["http://tracker.test"]["local"] == {"tp": "1"}
     assert state["consent"] == {"tcf": None, "dialogs": []}
-    assert screenshot.startswith(b"\xff\xd8")
+    assert screenshot[4:12] == b"ftypavif"
 
     har = json.loads(zipfile.ZipFile(tmp_path / "v.har.zip").read("har.har"))
     requests = {e["request"]["url"]: e for e in har["log"]["entries"]}

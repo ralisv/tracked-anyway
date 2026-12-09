@@ -21,6 +21,7 @@
             ps.papermill
             ps.scikit-learn
             ps.matplotlib
+            ps.pillow
             ps.ruff
           ]))
         ];
