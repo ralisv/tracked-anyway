@@ -2,6 +2,7 @@ docs
 .vscode
 .direnv
 data
+reports
 __pycache__
 .pytest_cache
 .ipynb_checkpoints
