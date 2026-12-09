@@ -22,6 +22,7 @@
             ps.scikit-learn
             ps.matplotlib
             ps.pillow
+            ps.tldextract
             ps.ruff
           ]))
         ];

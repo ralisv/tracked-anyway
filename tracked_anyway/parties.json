@@ -1,0 +1,63 @@
+{
+  "owners": {
+    "Seznam.cz": [
+      "sdn.cz", "sklik.cz", "o-seznam.cz", "seznamzpravy.cz", "super.cz", "prozeny.cz", "stream.cz", "mapy.com",
+      "email.cz", "garaz.cz"
+    ],
+    "MAFRA": ["idnes.cz", "1gr.cz", "lidovky.cz", "expres.cz", "mafra.cz", "rajce.net"],
+    "Czech News Center": ["blesk.cz", "ahaonline.cz", "e15.cz", "isport.cz", "reflex.cz", "auto.cz"],
+    "Economia": ["economia.cz", "ihned.cz", "aktualne.cz"],
+    "Heureka Group": ["heureka.cz", "heureka.sk", "im9.cz"],
+    "Leadhub": ["leadhub.co", "lhinsights.com"],
+    "Shoptet": ["shoptet.cz", "myshoptet.com"],
+    "Smartsupp": ["smartsupp.com", "smartsuppchat.com", "smartsuppcdn.com"],
+    "Smartlook": ["smartlook.com", "smartlook.cloud"],
+    "Luigi's Box": ["luigisbox.com", "luigisbox.tech"],
+    "Foxentry": ["foxentry.com", "foxentry.cz"],
+    "Ecomail": ["ecomail.cz", "d70shl7vidtft.cloudfront.net", "d2dpiwfhf3tz0r.cloudfront.net"],
+    "Google": ["google.cz", "googleoptimize.com"],
+    "Microsoft": ["bing.net"],
+    "ID5": ["eu-1-id5-sync.com"],
+    "ByteDance": ["pangle-ads.com"]
+  },
+  "trackers": {
+    "google.cz": {
+      "categories": ["Ad Motivated Tracking", "Advertising"],
+      "default": "ignore",
+      "rules": [{ "rule": "google\\.cz/(pagead|ads)/" }]
+    },
+    "bat.bing.net": { "categories": ["Action Pixels", "Advertising"] },
+    "googleoptimize.com": { "categories": ["Analytics"] },
+    "imedia.cz": { "categories": ["Ad Motivated Tracking", "Advertising"] },
+    "cpex.cz": { "categories": ["Ad Motivated Tracking", "Advertising"] },
+    "toplist.cz": { "categories": ["Audience Measurement"] },
+    "im9.cz": { "categories": ["Action Pixels", "Advertising"] },
+    "affiliate.heureka.cz": { "categories": ["Advertising"] },
+    "heureka.cz": {
+      "categories": ["Action Pixels", "Advertising"],
+      "default": "ignore",
+      "rules": [{ "rule": "heureka\\.cz/direct/" }]
+    },
+    "tracking.srovname.cz": { "categories": ["Action Pixels", "Advertising"] },
+    "glami.cz": { "categories": ["Action Pixels", "Advertising"] },
+    "biano.cz": { "categories": ["Action Pixels", "Advertising"] },
+    "ehub.cz": { "categories": ["Ad Motivated Tracking", "Advertising"] },
+    "eu-1-id5-sync.com": { "categories": ["Ad Motivated Tracking", "Advertising"] },
+    "yieldlab.net": { "categories": ["Advertising"] },
+    "pangle-ads.com": { "categories": ["Advertising"] },
+    "smartlook.com": { "categories": ["Session Replay"] },
+    "smartlook.cloud": { "categories": ["Session Replay"] },
+    "smartsupp.com": { "categories": ["Support Chat Widget"] },
+    "smartsuppchat.com": { "categories": ["Support Chat Widget"] },
+    "smartsuppcdn.com": { "categories": ["Support Chat Widget"] },
+    "d70shl7vidtft.cloudfront.net": { "categories": ["Third-Party Analytics Marketing"] },
+    "d2dpiwfhf3tz0r.cloudfront.net": { "categories": ["Third-Party Analytics Marketing"] },
+    "t.leady.com": { "categories": ["Third-Party Analytics Marketing"] },
+    "lhinsights.com": { "categories": ["Third-Party Analytics Marketing"] },
+    "smartemailing.cz": {
+      "categories": ["Third-Party Analytics Marketing"],
+      "default": "ignore",
+      "rules": [{ "rule": "smartemailing\\.cz/js/tracking/" }]
+    }
+  }
+}
