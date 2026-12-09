@@ -14,6 +14,8 @@ KINDS = {
     "Pokračovat bez souhlasu": "reject",
     "Nastavení": "settings",
     "Více možností": "settings",
+    "Přizpůsobení": "settings",
+    "Správa souhlasu": "settings",
     "Uložit nastavení": "save",
     "Potvrdit výběr": "save",
     "Zavřít": "close",

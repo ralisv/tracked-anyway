@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8" />
+<p>Článek o počasí.</p>
+<div id="cmp" style="position: fixed; bottom: 0; left: 0; right: 0; padding: 16px; background: rgb(255, 255, 255)">
+  <div id="first">
+    <p>Používáme cookies a sdílíme je s partnery.</p>
+    <button onclick="choose('accept')">Přijmout vše</button>
+    <button onclick="first.hidden = true; second.hidden = false">Nastavení</button>
+  </div>
+  <div id="second" hidden>
+    <p>Účely a partneři</p>
+    <p>Reklama <button onclick="this.disabled = true">Nesouhlasit</button></p>
+    <button onclick="choose('reject')">Odmítnout vše</button>
+    <button onclick="choose('custom')">Uložit</button>
+  </div>
+</div>
+<script>
+  function choose(choice) {
+    document.cookie = "consent=" + choice;
+    cmp.remove();
+  }
+</script>

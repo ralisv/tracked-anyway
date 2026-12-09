@@ -5,8 +5,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from playwright.sync_api import ElementHandle, Frame, Page
 from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import Frame, Page
 
 HERE = Path(__file__).parent
 OPEN_SHADOW = HERE / "open_shadow.js"
@@ -20,9 +20,10 @@ TCF_PING_JS = """() => new Promise((resolve) => {
 
 
 def frame_dialogs(frame: Frame) -> list[dict[str, Any]]:
-    """The dialogs in one frame, with boxes in page coordinates; none if the frame is hidden."""
+    """The dialogs in one frame, numbered in the frame's order, with boxes in page coordinates; none if
+    the frame is hidden."""
     try:
-        dialogs = frame.evaluate(DIALOG_JS, RULES)
+        dialogs = frame.evaluate(DIALOG_JS, {"rules": RULES, "pick": None})
         offset = frame.frame_element().bounding_box() if frame.parent_frame else {"x": 0, "y": 0}
     except PlaywrightError:
         return []
@@ -31,7 +32,12 @@ def frame_dialogs(frame: Frame) -> list[dict[str, Any]]:
     for item in [*dialogs, *(b for d in dialogs for b in d["buttons"])]:
         item["box"]["x"] += round(offset["x"])
         item["box"]["y"] += round(offset["y"])
-    return [d | {"frame": frame.url} for d in dialogs]
+    return [d | {"frame": frame.url, "index": i} for i, d in enumerate(dialogs)]
+
+
+def element(frame: Frame, index: int, text: str | None) -> ElementHandle | None:
+    """The button labelled text in the frame's dialog number index, or the dialog itself if text is None."""
+    return frame.evaluate_handle(DIALOG_JS, {"rules": RULES, "pick": {"index": index, "text": text}}).as_element()
 
 
 def find_dialogs(page: Page) -> dict[str, Any]:
