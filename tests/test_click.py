@@ -45,8 +45,46 @@ def test_clicks_inside_iframes(page):
     assert log["result"] == "done" and log["steps"][0]["clicked"]["frame"] == "http://cmp.test/"
 
 
+def test_rejects_by_saving_with_every_switch_off(page):
+    page.set_content(
+        '<div style="position: fixed">Cookies'
+        '<label><input type="checkbox" checked disabled /> Nezbytné</label>'
+        '<label><input type="checkbox" checked /> Měření</label>'
+        '<label><input type="checkbox" /> Reklama</label>'
+        "<button onclick=\"saved = [...document.querySelectorAll('input')].map((i) => i.checked); "
+        'this.parentNode.remove()">Přijmout vybrané</button>'
+        "<button>Přijmout vše</button></div>"
+    )
+    log, _ = click_through(page, "reject")
+    assert log["result"] == "done" and clicked(log) == ["Přijmout vybrané"]
+    assert log["steps"][0]["clicked"]["switched_off"] == 1
+    assert page.evaluate("saved") == [True, False, False]
+
+
+def test_answers_every_dialog_the_top_one_first(page):
+    remove = 'onclick="this.parentNode.remove()"'
+    page.set_content(
+        f'<div style="position: fixed; bottom: 0">Cookies <button {remove}>Souhlasím</button></div>'
+        f'<div style="position: fixed; inset: 0; z-index: 10">Souhlas s cookies <button {remove}>Souhlasím</button></div>'
+    )
+    log, _ = click_through(page, "accept")
+    assert log["result"] == "done" and [s["clicked"]["dialog"] for s in log["steps"] if s["clicked"]] == [1, 0]
+
+
+def test_clicks_from_a_script_what_another_popup_covers(page):
+    page.set_content(
+        '<div style="position: fixed; bottom: 0">Cookies '
+        '<button onclick="this.parentNode.remove()">Odmítnout vše</button></div>'
+        '<div style="position: fixed; inset: 0; z-index: 10">Odebírejte novinky</div>'
+    )
+    log, _ = click_through(page, "reject")
+    assert log["result"] == "done" and log["steps"][0]["clicked"]["by_script"]
+
+
 def test_gets_stuck_without_a_way_to_reject(page):
-    page.set_content('<div style="position: fixed">Cookies <button>Rozumím</button></div>')
+    page.set_content(
+        '<div style="position: fixed">Cookies <button>Rozumím</button><button>Potvrdit a pokračovat</button></div>'
+    )
     log, _ = click_through(page, "reject")
     assert log["result"] == "stuck" and clicked(log) == []
 

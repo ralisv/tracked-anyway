@@ -40,6 +40,11 @@ def element(frame: Frame, index: int, text: str | None) -> ElementHandle | None:
     return frame.evaluate_handle(DIALOG_JS, {"rules": RULES, "pick": {"index": index, "text": text}}).as_element()
 
 
+def switch_off(frame: Frame, index: int) -> int:
+    """Turns off the switches of the frame's dialog number index that are on and not locked; returns how many."""
+    return frame.evaluate(DIALOG_JS, {"rules": RULES, "pick": {"index": index, "switchOff": True}}) or 0
+
+
 def find_dialogs(page: Page) -> dict[str, Any]:
     """Every likely consent dialog on the page, the one with the most kinds of buttons first, and the
     TCF API's answer to ping (None if the page has no TCF API)."""

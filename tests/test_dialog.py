@@ -12,16 +12,34 @@ KINDS = {
     "Nesouhlasím": "reject",
     "Přijmout pouze nezbytné": "reject",
     "Pokračovat bez souhlasu": "reject",
+    "Nepovolovat cookies": "reject",
+    "Vše vypnout": "reject",
+    "Zakázat vše": "reject",
+    "PŘIJMOUT NEZBYTNÉ": "reject",
+    "Pouze nezbytně nutné cookies": "reject",
+    "Ne": "reject",
     "Nastavení": "settings",
     "Více možností": "settings",
     "Přizpůsobení": "settings",
+    "Zobrazit předvolby": "settings",
+    "Nechte mě vybrat": "settings",
     "Správa souhlasu": "settings",
     "Uložit nastavení": "save",
     "Potvrdit výběr": "save",
+    "Přijmout vybrané": "save",
+    "Povolit výběr": "save",
     "Zavřít": "close",
     "Předplatit": "pay",
     "Zdarma na 14 dní": "pay",
+    "Souhlas": "accept",
+    "Beru na vědomí": "accept",
+    "Příjmout": "accept",
+    "Povolení souborů cookie": "accept",
+    "Ano": "accept",
     "Odebírat novinky": None,
+    "Více informací": None,
+    "Zobrazit podrobnosti": None,
+    "Podrobnější hledání": None,
 }
 
 
@@ -76,6 +94,14 @@ def test_takes_a_full_page_consent_wall_as_the_dialog(page):
     page.goto("http://wall.test/")
     [dialog] = find_dialogs(page)["dialogs"]
     assert dialog["tag"] == "body" and dialog["kinds"] == ["accept", "pay", "settings"]
+
+
+def test_takes_no_ordinary_page_as_a_wall(page):
+    page.set_content(
+        '<p>Ochrana soukromí</p><input type="submit" value="OK" /><button>Rádce s výběrem</button>'
+        '<p style="margin-top: 3000px"><a href="#">Deny listy</a> <button>Odmítnout</button></p>'
+    )
+    assert find_dialogs(page)["dialogs"] == []
 
 
 def test_looks_inside_shadow_roots_even_closed_ones(page):

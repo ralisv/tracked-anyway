@@ -1,10 +1,13 @@
 // Finds consent dialogs in this frame: visible boxes pinned over the page whose text is about cookies or
 // consent, with the buttons inside them. A box may have no buttons at all, e.g. a teaser that opens the
 // real dialog when clicked. An iframe, or a page with no pinned box to choose in (e.g. a full-page
-// consent wall), counts as a dialog itself if it offers a choice. Looks inside open shadow roots too.
-// Records each dialog's switches too, e.g. whether purposes on a settings screen start on.
-// Kinds are tried in the order rules.json lists them; the first match wins. Given pick, returns the
-// element to click instead: dialog pick.index's button labelled pick.text, or the dialog if text is null.
+// consent wall), counts as a dialog itself if its buttons on screen offer to reject, or to accept and
+// open settings.
+// Looks inside open shadow roots too. Records each dialog's switches too, e.g. whether purposes on a
+// settings screen start on. Kinds are tried in the order rules.json lists them; the first match wins.
+// Given pick, returns the element to click instead: dialog pick.index's button labelled pick.text, or
+// the dialog if text is null. With pick.switchOff, turns off the dialog's switches that are on and not
+// locked, and returns how many.
 ({ rules, pick }) => {
   const CLICKABLE = [
     "button", "a", "[role=button]", "input[type=button]", "input[type=submit]",
@@ -62,11 +65,13 @@
     return null;
   }
 
-  /** The visible buttons inside box, innermost only. */
+  /** The visible buttons inside box, innermost only. For a whole page only those on screen: links in its
+   *  footer, or a closed banner left further down, aren't a choice offered. */
   function buttons(box) {
     return roots(box).flatMap((root) => [...root.querySelectorAll(CLICKABLE)]).filter((el) => {
       const text = label(el);
-      return text && text.length <= 60 && !el.querySelector(CLICKABLE) && visible(el);
+      const shown = visible(el) && (box !== document.body || onScreen(el));
+      return text && text.length <= 60 && !el.querySelector(CLICKABLE) && shown;
     });
   }
 
@@ -95,18 +100,20 @@
     return text.slice(0, 200);
   }
 
-  /** The switches and checkboxes shown in box, e.g. one per purpose on a settings screen, and whether
-   *  they are on and locked. Custom switches often hide the real checkbox, so its label or parent may
-   *  be what shows. */
+  /** The switches and checkboxes shown in box, e.g. one per purpose on a settings screen. Custom
+   *  switches often hide the real checkbox, so its label or parent may be what shows. */
   function switches(box) {
     return roots(box)
       .flatMap((root) => [...root.querySelectorAll("input[type=checkbox], [role=switch], [role=checkbox]")])
-      .filter((el) => [el, ...(el.labels ?? []), parent(el)].some((shown) => shown && visible(shown)))
-      .map((el) => ({
-        label: switchLabel(el),
-        on: el.checked ?? el.getAttribute("aria-checked") === "true",
-        disabled: el.disabled || el.getAttribute("aria-disabled") === "true",
-      }));
+      .filter((el) => [el, ...(el.labels ?? []), parent(el)].some((shown) => shown && visible(shown)));
+  }
+
+  function on(el) {
+    return el.checked ?? el.getAttribute("aria-checked") === "true";
+  }
+
+  function locked(el) {
+    return el.disabled || el.getAttribute("aria-disabled") === "true";
   }
 
   function describe(box) {
@@ -122,7 +129,9 @@
       shadow: box.getRootNode() instanceof ShadowRoot,
       clickable: box.matches("a[href], button, [role=button]") || getComputedStyle(box).cursor === "pointer",
       buttons: found.slice(0, 50),
-      switches: switches(box).slice(0, 100),
+      switches: switches(box)
+        .slice(0, 100)
+        .map((el) => ({ label: switchLabel(el), on: on(el), disabled: locked(el) })),
     };
   }
 
@@ -133,12 +142,18 @@
   const dialogs = boxes.map(describe);
   if (document.body && (window !== window.top || !dialogs.some(choice))) {
     const page = describe(document.body);
-    if (choice(page) && topic.test(document.body.innerText)) {
+    const wall = page.kinds.includes("reject") || (page.kinds.includes("accept") && page.kinds.includes("settings"));
+    if (wall && topic.test(document.body.innerText)) {
       boxes.push(document.body);
       dialogs.push(page);
     }
   }
   if (!pick) return dialogs;
   const box = boxes[pick.index];
+  if (box && pick.switchOff) {
+    const toggled = switches(box).filter((el) => on(el) && !locked(el));
+    toggled.forEach((el) => el.click());
+    return toggled.length;
+  }
   return box && (pick.text === null ? box : buttons(box).find((el) => label(el) === pick.text));
 }
