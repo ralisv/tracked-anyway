@@ -1,6 +1,10 @@
 {
   "topic": ["cookie", "souhlas", "soukrom", "osobní\\S* údaj", "partne[rř]", "personaliz", "consent", "privacy"],
   "all": ["vš[eií]", "\\ball\\b"],
+  "states": [
+    "zapnuto", "vypnuto", "zapnout", "vypnout", "povoleno", "zakázáno", "aktivní", "neaktivní", "ano", "ne",
+    "on", "off", "enabled", "disabled", "active", "inactive"
+  ],
   "kinds": {
     "reject": [
       "odmítnout", "odmítám", "zamítnout", "nesouhlas", "nepovolit", "nepřijímám",

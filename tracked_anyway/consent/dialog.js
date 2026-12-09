@@ -2,6 +2,7 @@
 // consent, with the buttons inside them. A box may have no buttons at all, e.g. a teaser that opens the
 // real dialog when clicked. An iframe, or a page with no pinned box to choose in (e.g. a full-page
 // consent wall), counts as a dialog itself if it offers a choice. Looks inside open shadow roots too.
+// Records each dialog's switches too, e.g. whether purposes on a settings screen start on.
 // Kinds are tried in the order rules.json lists them; the first match wins. Given pick, returns the
 // element to click instead: dialog pick.index's button labelled pick.text, or the dialog if text is null.
 ({ rules, pick }) => {
@@ -11,6 +12,7 @@
   ].join();
   const topic = new RegExp(rules.topic.join("|"), "iu");
   const kinds = Object.entries(rules.kinds).map(([kind, words]) => [kind, new RegExp(words.join("|"), "iu")]);
+  const states = new RegExp(`(?<!\\p{L})(${rules.states.join("|")})(?!\\p{L})`, "giu");
 
   /** The element's parent, stepping out of shadow roots. */
   function parent(el) {
@@ -84,6 +86,29 @@
     };
   }
 
+  /** The words that name a switch: its own label, else the nearest text around it. Words for on and off
+   *  (e.g. Seznam's "Zapnuto Vypnuto") don't count. */
+  function switchLabel(el) {
+    const name = (text) => (text ?? "").replace(states, "").replace(/\s+/g, " ").trim();
+    let text = name(el.getAttribute("aria-label") || el.labels?.[0]?.innerText);
+    for (let up = el; !text && up; up = parent(up)) text = name(up.innerText);
+    return text.slice(0, 200);
+  }
+
+  /** The switches and checkboxes shown in box, e.g. one per purpose on a settings screen, and whether
+   *  they are on and locked. Custom switches often hide the real checkbox, so its label or parent may
+   *  be what shows. */
+  function switches(box) {
+    return roots(box)
+      .flatMap((root) => [...root.querySelectorAll("input[type=checkbox], [role=switch], [role=checkbox]")])
+      .filter((el) => [el, ...(el.labels ?? []), parent(el)].some((shown) => shown && visible(shown)))
+      .map((el) => ({
+        label: switchLabel(el),
+        on: el.checked ?? el.getAttribute("aria-checked") === "true",
+        disabled: el.disabled || el.getAttribute("aria-disabled") === "true",
+      }));
+  }
+
   function describe(box) {
     const found = buttons(box).map(describeButton);
     const kinds = [...new Set(found.map((b) => b.kind).filter(Boolean))].sort();
@@ -97,6 +122,7 @@
       shadow: box.getRootNode() instanceof ShadowRoot,
       clickable: box.matches("a[href], button, [role=button]") || getComputedStyle(box).cursor === "pointer",
       buttons: found.slice(0, 50),
+      switches: switches(box).slice(0, 100),
     };
   }
 

@@ -58,6 +58,20 @@ def test_finds_a_teaser_without_buttons(page):
     assert dialog["kinds"] == [] and dialog["clickable"]
 
 
+def test_records_switches_shown_and_whether_they_start_on(page):
+    page.goto("http://layers.test/")
+    assert find_dialogs(page)["dialogs"][0]["switches"] == []
+    page.get_by_role("button", name="Nastavení").click()
+    [dialog] = find_dialogs(page)["dialogs"]
+    assert dialog["switches"] == [
+        {"label": "Nezbytné", "on": True, "disabled": True},
+        {"label": "Měření návštěvnosti", "on": True, "disabled": False},
+        {"label": "Personalizace", "on": False, "disabled": False},
+        {"label": "Sociální sítě", "on": True, "disabled": False},
+        {"label": "Cílená reklama", "on": False, "disabled": False},
+    ]
+
+
 def test_takes_a_full_page_consent_wall_as_the_dialog(page):
     page.goto("http://wall.test/")
     [dialog] = find_dialogs(page)["dialogs"]

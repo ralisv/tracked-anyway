@@ -10,6 +10,11 @@
   <div id="second" hidden>
     <p>Účely a partneři</p>
     <p>Reklama <button onclick="this.disabled = true">Nesouhlasit</button></p>
+    <label><input type="checkbox" checked disabled /> Nezbytné</label>
+    <label><input type="checkbox" checked /> Měření návštěvnosti</label>
+    <label><input type="checkbox" style="opacity: 0" /> Personalizace</label>
+    <div>Sociální sítě <span role="switch" aria-checked="true" tabindex="0"></span></div>
+    <h3><label><input type="checkbox" style="opacity: 0" /> Zapnuto Vypnuto</label> Cílená reklama</h3>
     <button onclick="choose('reject')">Odmítnout vše</button>
     <button onclick="choose('custom')">Uložit</button>
   </div>
