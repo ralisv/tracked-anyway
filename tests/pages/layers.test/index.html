@@ -18,5 +18,7 @@
   function choose(choice) {
     document.cookie = "consent=" + choice;
     cmp.remove();
+    const cores = navigator.hardwareConcurrency; // fingerprinting while the visitor clicks
   }
+  if (document.cookie.includes("consent=")) cmp.remove();
 </script>

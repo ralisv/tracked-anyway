@@ -1,23 +1,15 @@
-"""One visit: load a page, wait, and save its state. The network log comes from Playwright's HAR recording.
+"""One visit: load a page, wait, and return its state. The network log comes from Playwright's HAR recording."""
 
-python -m tracked_anyway.visit https://www.idnes.cz/ --show
-"""
-
-import argparse
-import json
 import os
-from compression import zstd
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
-from playwright.sync_api import Browser, BrowserContext, Frame, Page, Playwright, Request, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Frame, Page, Playwright, Request, Response
 from playwright.sync_api import Error as PlaywrightError
 
 from tracked_anyway.consent.dialog import OPEN_SHADOW, find_dialogs
 
-ROOT = Path(__file__).resolve().parent.parent
 HOOKS = Path(__file__).with_name("hooks.js")
 STORAGE_JS = "() => ({origin: location.origin, local: {...localStorage}, session: {...sessionStorage}})"
 
@@ -62,6 +54,14 @@ def frame_storage(frame: Frame) -> dict[str, Any]:
     return {"url": frame.url, "parent": frame.parent_frame and frame.parent_frame.url, **storage}
 
 
+def server_html(response: Response | None) -> str | None:
+    """The page as the server sent it, before scripts changed it; None if there is no body."""
+    try:
+        return response and response.text()
+    except PlaywrightError:
+        return None
+
+
 def visit(page: Page, url: str, fingerprinting: list, dwell: float = 15) -> tuple[dict[str, Any], bytes]:
     """Loads url, waits dwell seconds, and returns the page's state and a JPEG screenshot. The state
     takes the fingerprinting reports so far. Request bodies are kept here, because the HAR log
@@ -76,7 +76,7 @@ def visit(page: Page, url: str, fingerprinting: list, dwell: float = 15) -> tupl
     state: dict[str, Any] = {"url": url, "start": datetime.now(UTC).isoformat(), "error": None}
     try:
         response = page.goto(url, wait_until="domcontentloaded", timeout=30_000)
-        state["status"] = response and response.status
+        state |= {"status": response and response.status, "server_html": server_html(response)}
     except PlaywrightError as e:
         state["error"] = str(e).splitlines()[0]
     page.wait_for_timeout(dwell * 1000)
@@ -95,29 +95,3 @@ def visit(page: Page, url: str, fingerprinting: list, dwell: float = 15) -> tupl
     }
     fingerprinting.clear()
     return state, page.screenshot(type="jpeg", quality=70)
-
-
-def save(folder: Path, name: str, state: dict[str, Any], screenshot: bytes) -> None:
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{name}.jpg").write_bytes(screenshot)
-    (folder / f"{name}.json.zst").write_bytes(zstd.compress(json.dumps(state, ensure_ascii=False).encode()))
-
-
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("url")
-    ap.add_argument("--show", action="store_true", help="open a real window instead of a hidden browser")
-    args = ap.parse_args()
-    folder = ROOT / "data" / "raw" / urlparse(args.url).hostname
-
-    with sync_playwright() as p:
-        browser = launch(p, headless=not args.show)
-        context, fingerprinting = new_context(browser, folder / "visit.har.zip")
-        state, screenshot = visit(context.new_page(), args.url, fingerprinting)
-        context.close()
-    save(folder, "visit", state, screenshot)
-    print(f"{state['final_url']}: status {state.get('status')}, {state['error'] or 'no error'} → {folder}")
-
-
-if __name__ == "__main__":
-    main()

@@ -1,27 +1,26 @@
 import json
 import zipfile
-from compression import zstd
+from pathlib import Path
 
-from tracked_anyway.visit import save, visit
+from tracked_anyway.visit import visit
 
 
-def test_visit_saves_page_state_and_network(fake_web, tmp_path):
+def test_visit_records_page_state_and_network(fake_web, tmp_path):
     context, fingerprinting = fake_web
     state, screenshot = visit(context.new_page(), "http://site.test/", fingerprinting, dwell=1)
     context.close()
-    save(tmp_path, "v", state, screenshot)
 
-    saved = json.loads(zstd.decompress((tmp_path / "v.json.zst").read_bytes()))
-    assert saved["status"] == 200 and saved["error"] is None
-    assert "Ahoj světe" in saved["text"]
-    assert saved["posts"] == [{"url": "http://tracker.test/collect", "body": "hello"}]
-    assert {c["name"] for c in saved["cookies"]} == {"server", "js"}
-    frames = {f["origin"]: f for f in saved["frames"]}
+    assert state["status"] == 200 and state["error"] is None
+    assert state["server_html"] == Path(__file__).with_name("pages").joinpath("site.test/index.html").read_text()
+    assert "Ahoj světe" in state["text"]
+    assert state["posts"] == [{"url": "http://tracker.test/collect", "body": "hello"}]
+    assert {c["name"] for c in state["cookies"]} == {"server", "js"}
+    frames = {f["origin"]: f for f in state["frames"]}
     assert frames["http://site.test"]["local"] == {"a": "1"}
     assert frames["http://site.test"]["session"] == {"b": "2"}
     assert frames["http://tracker.test"]["local"] == {"tp": "1"}
-    assert saved["consent"] == {"tcf": None, "dialogs": []}
-    assert (tmp_path / "v.jpg").read_bytes().startswith(b"\xff\xd8")
+    assert state["consent"] == {"tcf": None, "dialogs": []}
+    assert screenshot.startswith(b"\xff\xd8")
 
     har = json.loads(zipfile.ZipFile(tmp_path / "v.har.zip").read("har.har"))
     requests = {e["request"]["url"]: e for e in har["log"]["entries"]}
