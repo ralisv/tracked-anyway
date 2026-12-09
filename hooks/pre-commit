@@ -1,2 +1,2 @@
 #!/usr/bin/env bash
-ruff check && ruff format --check
+ruff check && ruff format --check && pyright

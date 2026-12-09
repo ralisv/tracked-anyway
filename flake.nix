@@ -11,6 +11,7 @@
       devShells.x86_64-linux.default = pkgs.mkShell {
         packages = [
           pkgs.chromium
+          pkgs.pyright
           (pkgs.python3.withPackages (ps: [
             ps.playwright
             ps.pytest
