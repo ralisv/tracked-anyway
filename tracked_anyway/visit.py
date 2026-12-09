@@ -15,6 +15,8 @@ from urllib.parse import urlparse
 from playwright.sync_api import Browser, BrowserContext, Frame, Page, Playwright, Request, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
+from tracked_anyway.consent.dialog import OPEN_SHADOW, find_dialogs
+
 ROOT = Path(__file__).resolve().parent.parent
 HOOKS = Path(__file__).with_name("hooks.js")
 STORAGE_JS = "() => ({origin: location.origin, local: {...localStorage}, session: {...sessionStorage}})"
@@ -48,6 +50,7 @@ def new_context(browser: Browser, har_path: Path) -> tuple[BrowserContext, list[
     fingerprinting: list[dict[str, Any]] = []
     context.expose_function("__fpReport", lambda batch: fingerprinting.extend(batch))
     context.add_init_script(path=HOOKS)
+    context.add_init_script(path=OPEN_SHADOW)
     return context, fingerprinting
 
 
@@ -86,6 +89,7 @@ def visit(page: Page, url: str, fingerprinting: list, dwell: float = 15) -> tupl
         "html": page.content(),
         "text": page.evaluate("document.body?.innerText"),
         "frames": [frame_storage(f) for f in page.frames],
+        "consent": find_dialogs(page),
         "cookies": page.context.cookies(),
         "fingerprinting": fingerprinting.copy(),
     }

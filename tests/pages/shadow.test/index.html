@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8" />
+<consent-box></consent-box>
+<script>
+  document.querySelector("consent-box").attachShadow({ mode: "closed" }).innerHTML = `
+    <div role="dialog" aria-modal="true">
+      <p>Váš souhlas se zpracováním osobních údajů</p>
+      <button>Souhlasím</button>
+      <button>Upravit nastavení</button>
+    </div>`;
+</script>

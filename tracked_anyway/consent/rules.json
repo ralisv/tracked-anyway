@@ -1,0 +1,21 @@
+{
+  "topic": ["cookie", "souhlas", "soukromí", "osobní(ch)? údaj", "partner", "personaliz", "consent", "privacy"],
+  "kinds": {
+    "reject": [
+      "odmítnout", "odmítám", "zamítnout", "nesouhlas", "nepovolit", "nepřijímám",
+      "(pouze|jen) (nezbytné|nutné|technické)", "bez souhlasu",
+      "reject", "decline", "disagree", "deny", "refuse", "only (necessary|essential)", "without (consent|accepting)"
+    ],
+    "pay": ["předplat", "zaplatit", "koupit", "zdarma na \\d+", "subscribe"],
+    "save": ["uložit", "potvrdit", "save", "confirm"],
+    "settings": [
+      "nastavení", "nastavit", "upravit", "spravovat", "přizpůsobit", "možnost", "podrobn", "více informací",
+      "settings", "manage", "customi[sz]e", "options", "preferences", "learn more"
+    ],
+    "close": ["^(zavřít|close|×|✕|x)$"],
+    "accept": [
+      "přijmout", "přijímám", "souhlasím", "souhlasit", "povolit", "akceptovat", "rozumím", "v pořádku",
+      "accept", "agree", "allow", "got it", "^ok$"
+    ]
+  }
+}

@@ -1,30 +1,12 @@
 import json
 import zipfile
 from compression import zstd
-from pathlib import Path
-from urllib.parse import urlparse
 
-from playwright.sync_api import Route
-
-from tracked_anyway.visit import new_context, save, visit
-
-PAGES = Path(__file__).with_name("pages")
-HEADERS = {"http://site.test/": {"set-cookie": "server=1; Max-Age=3600"}}
+from tracked_anyway.visit import save, visit
 
 
-def serve(route: Route) -> None:
-    """Answers http://<host>/<path> with tests/pages/<host>/<path> (index.html for /), or else empty."""
-    url = urlparse(route.request.url)
-    file = PAGES / url.netloc / (url.path[1:] or "index.html")
-    if file.is_file():
-        route.fulfill(path=file, headers=HEADERS.get(route.request.url))
-    else:
-        route.fulfill(status=204)
-
-
-def test_visit_saves_page_state_and_network(browser, tmp_path):
-    context, fingerprinting = new_context(browser, tmp_path / "v.har.zip")
-    context.route("**/*", serve)
+def test_visit_saves_page_state_and_network(fake_web, tmp_path):
+    context, fingerprinting = fake_web
     state, screenshot = visit(context.new_page(), "http://site.test/", fingerprinting, dwell=1)
     context.close()
     save(tmp_path, "v", state, screenshot)
@@ -38,6 +20,7 @@ def test_visit_saves_page_state_and_network(browser, tmp_path):
     assert frames["http://site.test"]["local"] == {"a": "1"}
     assert frames["http://site.test"]["session"] == {"b": "2"}
     assert frames["http://tracker.test"]["local"] == {"tp": "1"}
+    assert saved["consent"] == {"tcf": None, "dialogs": []}
     assert (tmp_path / "v.jpg").read_bytes().startswith(b"\xff\xd8")
 
     har = json.loads(zipfile.ZipFile(tmp_path / "v.har.zip").read("har.har"))
@@ -45,19 +28,16 @@ def test_visit_saves_page_state_and_network(browser, tmp_path):
     assert "http://tracker.test/pixel?id=42" in requests
 
 
-def test_visit_survives_a_failed_load(browser, tmp_path):
-    context, fingerprinting = new_context(browser, tmp_path / "v.har.zip")
+def test_visit_survives_a_failed_load(fake_web):
+    context, fingerprinting = fake_web
     context.route("**/*", lambda route: route.abort())
     state, _ = visit(context.new_page(), "http://down.test/", fingerprinting, dwell=0)
-    context.close()
     assert "ERR_FAILED" in state["error"]
 
 
-def test_visit_records_fingerprinting_by_script(browser, tmp_path):
-    context, fingerprinting = new_context(browser, tmp_path / "v.har.zip")
-    context.route("**/*", serve)
+def test_visit_records_fingerprinting_by_script(fake_web):
+    context, fingerprinting = fake_web
     state, _ = visit(context.new_page(), "http://fp.test/", fingerprinting, dwell=1)
-    context.close()
     calls = {c["api"]: c for c in state["fingerprinting"] if c["script"] == "http://fp.test/fp.js"}
     assert calls.keys() == {
         "canvas.text",
