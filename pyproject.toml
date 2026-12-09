@@ -3,3 +3,4 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 120
+target-version = "py314"

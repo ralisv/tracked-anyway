@@ -3,13 +3,14 @@
 import argparse
 import csv
 import urllib.request
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 TRANCO_ID = "648YX"
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def download_tranco(list_id=TRANCO_ID):
+def download_tranco(list_id: str = TRANCO_ID) -> Path:
     """Path to the full list, downloaded into data/tranco/ on first use."""
     path = ROOT / "data" / "tranco" / f"{list_id}.csv"
     if not path.exists():
@@ -25,14 +26,14 @@ def download_tranco(list_id=TRANCO_ID):
     return path
 
 
-def cz_sites(rows, n=None):
+def cz_sites(rows: Iterable[Sequence[str]], n: int | None = None) -> list[tuple[int, int, str]]:
     """Tranco (rank, domain) rows → the top n .cz domains (default all), each as
     (rank among .cz, Tranco rank, domain)."""
     cz = sorted((int(rank), domain) for rank, domain in rows if domain.endswith(".cz"))[:n]
     return [(i, rank, domain) for i, (rank, domain) in enumerate(cz, 1)]
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-n", type=int, help="keep only the top N .cz domains (default all)")
     ap.add_argument(

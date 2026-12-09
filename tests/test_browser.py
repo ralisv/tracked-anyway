@@ -1,12 +1,13 @@
-import os
+from tracked_anyway.visit import new_context
 
-from playwright.sync_api import sync_playwright
+RENDERER = """() => {
+  const gl = document.createElement("canvas").getContext("webgl");
+  return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL);
+}"""
 
 
-def test_chromium_starts_with_webgl():
-    """The pinned Chromium starts under Playwright and has WebGL, which fingerprinting checks need."""
-    with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.environ["CHROMIUM_BIN"], args=["--enable-unsafe-swiftshader"])
-        page = browser.new_page()
-        assert page.evaluate("!!document.createElement('canvas').getContext('webgl')")
-        browser.close()
+def test_browser_looks_normal(browser, tmp_path):
+    """WebGL runs on the real GPU and the user agent doesn't say Headless."""
+    page = new_context(browser, tmp_path / "v.har.zip").new_page()
+    assert "SwiftShader" not in page.evaluate(RENDERER)
+    assert "Headless" not in page.evaluate("navigator.userAgent")
