@@ -1,7 +1,13 @@
 from tracked_anyway.sites import cz_sites
 
-ROWS = [("1", "google.com"), ("2", "seznam.cz"), ("3", "cz.example.com"), ("9", "idnes.cz"),
-        ("10", "novinky.cz"), ("11", "example.cz.com")]
+ROWS = [
+    ("1", "google.com"),
+    ("2", "seznam.cz"),
+    ("3", "cz.example.com"),
+    ("9", "idnes.cz"),
+    ("10", "novinky.cz"),
+    ("11", "example.cz.com"),
+]
 
 
 def test_keeps_only_cz_domains_with_both_ranks():

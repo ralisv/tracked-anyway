@@ -21,13 +21,17 @@
             ps.papermill
             ps.scikit-learn
             ps.matplotlib
+            ps.ruff
           ]))
         ];
 
         # Playwright's own Chromium doesn't run on NixOS, so we use this one.
         CHROMIUM_BIN = "${pkgs.chromium}/bin/chromium";
 
-        shellHook = ''export PYTHONPATH="$PWD''${PYTHONPATH:+:$PYTHONPATH}"'';
+        shellHook = ''
+          export PYTHONPATH="$PWD''${PYTHONPATH:+:$PYTHONPATH}"
+          git config core.hooksPath hooks
+        '';
       };
     };
 }

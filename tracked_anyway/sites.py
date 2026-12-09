@@ -35,8 +35,9 @@ def cz_sites(rows, n=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-n", type=int, help="keep only the top N .cz domains (default all)")
-    ap.add_argument("--out", type=Path, default=ROOT / "data" / "sites.csv",
-                    help="output file (default data/sites.csv)")
+    ap.add_argument(
+        "--out", type=Path, default=ROOT / "data" / "sites.csv", help="output file (default data/sites.csv)"
+    )
     args = ap.parse_args()
 
     with download_tranco().open(newline="") as f:
