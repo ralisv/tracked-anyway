@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8" />
+<p>Ahoj světe</p>
+<img src="http://tracker.test/pixel?id=42" />
+<iframe src="http://tracker.test/frame.html"></iframe>
+<script>
+  localStorage.a = "1";
+  sessionStorage.b = "2";
+  document.cookie = "js=1";
+  fetch("http://tracker.test/collect", { method: "POST", body: "hello", mode: "no-cors" });
+</script>

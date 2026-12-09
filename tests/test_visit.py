@@ -1,31 +1,31 @@
 import json
 import zipfile
 from compression import zstd
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import Route
 
 from tracked_anyway.visit import new_context, save, visit
 
-SITE = """<p>Ahoj světe</p>
-<img src="http://tracker.test/pixel?id=42">
-<iframe src="http://tracker.test/frame"></iframe>
-<script>
-  localStorage.a = "1"; sessionStorage.b = "2"; document.cookie = "js=1";
-  fetch("http://tracker.test/collect", {method: "POST", body: "hello", mode: "no-cors"});
-</script>"""
-PAGES = {
-    "http://site.test/": {"body": SITE, "headers": {"set-cookie": "server=1; Max-Age=3600"}},
-    "http://tracker.test/frame": {"body": "<script>localStorage.tp = '1'</script>"},
-}
+PAGES = Path(__file__).with_name("pages")
+HEADERS = {"http://site.test/": {"set-cookie": "server=1; Max-Age=3600"}}
 
 
-def serve(route):
-    page = PAGES.get(route.request.url)
-    route.fulfill(content_type="text/html; charset=utf-8", **page) if page else route.fulfill(status=204)
+def serve(route: Route) -> None:
+    """Answers http://<host>/<path> with tests/pages/<host>/<path> (index.html for /), or else empty."""
+    url = urlparse(route.request.url)
+    file = PAGES / url.netloc / (url.path[1:] or "index.html")
+    if file.is_file():
+        route.fulfill(path=file, headers=HEADERS.get(route.request.url))
+    else:
+        route.fulfill(status=204)
 
 
 def test_visit_saves_page_state_and_network(browser, tmp_path):
-    context = new_context(browser, tmp_path / "v.har.zip")
+    context, fingerprinting = new_context(browser, tmp_path / "v.har.zip")
     context.route("**/*", serve)
-    state, screenshot = visit(context.new_page(), "http://site.test/", dwell=1)
+    state, screenshot = visit(context.new_page(), "http://site.test/", fingerprinting, dwell=1)
     context.close()
     save(tmp_path, "v", state, screenshot)
 
@@ -46,8 +46,27 @@ def test_visit_saves_page_state_and_network(browser, tmp_path):
 
 
 def test_visit_survives_a_failed_load(browser, tmp_path):
-    context = new_context(browser, tmp_path / "v.har.zip")
+    context, fingerprinting = new_context(browser, tmp_path / "v.har.zip")
     context.route("**/*", lambda route: route.abort())
-    state, _ = visit(context.new_page(), "http://down.test/", dwell=0)
+    state, _ = visit(context.new_page(), "http://down.test/", fingerprinting, dwell=0)
     context.close()
     assert "ERR_FAILED" in state["error"]
+
+
+def test_visit_records_fingerprinting_by_script(browser, tmp_path):
+    context, fingerprinting = new_context(browser, tmp_path / "v.har.zip")
+    context.route("**/*", serve)
+    state, _ = visit(context.new_page(), "http://fp.test/", fingerprinting, dwell=1)
+    context.close()
+    calls = {c["api"]: c for c in state["fingerprinting"] if c["script"] == "http://fp.test/fp.js"}
+    assert calls.keys() == {
+        "canvas.text",
+        "canvas.read",
+        "webgl.unmasked",
+        "audio.offlineContext",
+        "fonts.check",
+        "navigator.hardwareConcurrency",
+    }
+    assert calls["canvas.text"]["extra"] == ["Cwm fjordbank glyphs vext quiz"]
+    assert calls["webgl.unmasked"]["extra"] == ["renderer"]
+    assert fingerprinting == []

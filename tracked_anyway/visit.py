@@ -16,6 +16,7 @@ from playwright.sync_api import Browser, BrowserContext, Frame, Page, Playwright
 from playwright.sync_api import Error as PlaywrightError
 
 ROOT = Path(__file__).resolve().parent.parent
+HOOKS = Path(__file__).with_name("hooks.js")
 STORAGE_JS = "() => ({origin: location.origin, local: {...localStorage}, session: {...sessionStorage}})"
 
 
@@ -23,14 +24,20 @@ def launch(p: Playwright, headless: bool = True) -> Browser:
     return p.chromium.launch(
         executable_path=os.environ["CHROMIUM_BIN"],
         headless=headless,
-        args=["--use-angle=vulkan", "--enable-features=Vulkan", "--ignore-gpu-blocklist"],
+        args=[
+            "--use-angle=vulkan",
+            "--enable-features=Vulkan",
+            "--ignore-gpu-blocklist",
+            "--disable-blink-features=AutomationControlled",
+        ],
     )
 
 
-def new_context(browser: Browser, har_path: Path) -> BrowserContext:
-    """A Czech-looking browser profile that logs all traffic to har_path when closed."""
+def new_context(browser: Browser, har_path: Path) -> tuple[BrowserContext, list[dict[str, Any]]]:
+    """A Czech-looking browser profile that logs all traffic to har_path when closed,
+    and the list where hooks.js reports calls to fingerprinting APIs."""
     major = browser.version.split(".")[0]
-    return browser.new_context(
+    context = browser.new_context(
         user_agent=f"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36",
         locale="cs-CZ",
         timezone_id="Europe/Prague",
@@ -38,6 +45,10 @@ def new_context(browser: Browser, har_path: Path) -> BrowserContext:
         record_har_path=har_path,
         record_har_content="omit",
     )
+    fingerprinting: list[dict[str, Any]] = []
+    context.expose_function("__fpReport", lambda batch: fingerprinting.extend(batch))
+    context.add_init_script(path=HOOKS)
+    return context, fingerprinting
 
 
 def frame_storage(frame: Frame) -> dict[str, Any]:
@@ -48,9 +59,10 @@ def frame_storage(frame: Frame) -> dict[str, Any]:
     return {"url": frame.url, "parent": frame.parent_frame and frame.parent_frame.url, **storage}
 
 
-def visit(page: Page, url: str, dwell: float = 15) -> tuple[dict[str, Any], bytes]:
-    """Loads url, waits dwell seconds, and returns the page's state and a JPEG screenshot.
-    Request bodies are kept here, because the HAR log without contents drops them."""
+def visit(page: Page, url: str, fingerprinting: list, dwell: float = 15) -> tuple[dict[str, Any], bytes]:
+    """Loads url, waits dwell seconds, and returns the page's state and a JPEG screenshot. The state
+    takes the fingerprinting reports so far. Request bodies are kept here, because the HAR log
+    without contents drops them."""
     posts = []
 
     def on_request(request: Request) -> None:
@@ -65,6 +77,7 @@ def visit(page: Page, url: str, dwell: float = 15) -> tuple[dict[str, Any], byte
     except PlaywrightError as e:
         state["error"] = str(e).splitlines()[0]
     page.wait_for_timeout(dwell * 1000)
+    page.wait_for_load_state("domcontentloaded")  # a navigation still under way, e.g. to an error page
     page.remove_listener("request", on_request)
     state |= {
         "posts": posts,
@@ -74,7 +87,9 @@ def visit(page: Page, url: str, dwell: float = 15) -> tuple[dict[str, Any], byte
         "text": page.evaluate("document.body?.innerText"),
         "frames": [frame_storage(f) for f in page.frames],
         "cookies": page.context.cookies(),
+        "fingerprinting": fingerprinting.copy(),
     }
+    fingerprinting.clear()
     return state, page.screenshot(type="jpeg", quality=70)
 
 
@@ -93,8 +108,8 @@ def main() -> None:
 
     with sync_playwright() as p:
         browser = launch(p, headless=not args.show)
-        context = new_context(browser, folder / "visit.har.zip")
-        state, screenshot = visit(context.new_page(), args.url)
+        context, fingerprinting = new_context(browser, folder / "visit.har.zip")
+        state, screenshot = visit(context.new_page(), args.url, fingerprinting)
         context.close()
     save(folder, "visit", state, screenshot)
     print(f"{state['final_url']}: status {state.get('status')}, {state['error'] or 'no error'} → {folder}")
