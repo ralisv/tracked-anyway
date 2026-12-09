@@ -2,6 +2,9 @@
 
 import io
 import os
+import re
+from collections.abc import Callable
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -64,11 +67,28 @@ def screenshot(page: Page) -> bytes:
 
 
 def server_html(response: Response | None) -> str | None:
-    """The page as the server sent it, before scripts changed it; None if there is no body."""
+    """The page as the server sent it, before scripts changed it, read in the charset its Content-Type
+    names, else UTF-8 (e.g. old Czech sites in windows-1250); None if there is no body."""
+    if response is None:
+        return None
     try:
-        return response and response.text()
+        body = response.body()
     except PlaywrightError:
         return None
+    charset = re.search(r"charset=[\"']?([\w-]+)", response.headers.get("content-type", ""), re.IGNORECASE)
+    with suppress(LookupError):  # a charset Python doesn't know
+        return body.decode(charset[1] if charset else "utf-8", errors="replace")
+    return body.decode(errors="replace")
+
+
+def settled(page: Page, read: Callable[[Page], Any], tries: int = 5) -> Any:
+    """read(page), tried again half a second later while it fails, e.g. because the page is moving to
+    another address; None if it never works."""
+    for _ in range(tries):
+        with suppress(PlaywrightError):
+            return read(page)
+        page.wait_for_timeout(500)
+    return None
 
 
 def visit(page: Page, url: str, fingerprinting: list, dwell: float = 15) -> tuple[dict[str, Any], bytes]:
@@ -95,8 +115,8 @@ def visit(page: Page, url: str, fingerprinting: list, dwell: float = 15) -> tupl
         "posts": posts,
         "end": datetime.now(UTC).isoformat(),
         "final_url": page.url,
-        "html": page.content(),
-        "text": page.evaluate("document.body?.innerText"),
+        "html": settled(page, Page.content),
+        "text": settled(page, lambda page: page.evaluate("document.body?.innerText")),
         "frames": [frame_storage(f) for f in page.frames],
         "consent": find_dialogs(page),
         "cookies": page.context.cookies(),

@@ -2,7 +2,9 @@ import json
 import zipfile
 from pathlib import Path
 
-from tracked_anyway.visit import visit
+from playwright.sync_api import Error as PlaywrightError
+
+from tracked_anyway.visit import settled, visit
 
 
 def test_visit_records_page_state_and_network(fake_web, tmp_path):
@@ -32,6 +34,33 @@ def test_visit_survives_a_failed_load(fake_web):
     context.route("**/*", lambda route: route.abort())
     state, _ = visit(context.new_page(), "http://down.test/", fingerprinting, dwell=0)
     assert "ERR_FAILED" in state["error"]
+
+
+def test_visit_reads_a_page_in_its_own_charset(fake_web):
+    context, fingerprinting = fake_web
+    html = "<p>Příliš žluťoučký kůň</p>"
+    context.route(
+        "http://old.test/",
+        lambda r: r.fulfill(body=html.encode("cp1250"), content_type="text/html; charset=windows-1250"),
+    )
+    state, _ = visit(context.new_page(), "http://old.test/", fingerprinting, dwell=0)
+    assert state["server_html"] == html
+
+
+def test_settled_reads_again_while_the_page_moves(fake_web):
+    context, _ = fake_web
+    page = context.new_page()
+    tries = []
+
+    def read(page):
+        tries.append(page)
+        if len(tries) < 3:
+            raise PlaywrightError("Unable to retrieve content because the page is navigating")
+        return "html"
+
+    assert settled(page, read) == "html" and len(tries) == 3
+    tries.clear()
+    assert settled(page, read, tries=2) is None
 
 
 def test_visit_records_fingerprinting_by_script(fake_web):
