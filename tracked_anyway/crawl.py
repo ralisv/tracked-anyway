@@ -91,6 +91,8 @@ def crawl(
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--sample", type=int, help="only this many sites, picked at random (the same ones each time)")
+    ap.add_argument("--seed", type=int, default=0, help="which random sample (default 0)")
+    ap.add_argument("--out", type=Path, default=ROOT / "data", help="folder for raw/ and crawl.jsonl (default data/)")
     ap.add_argument("--workers", type=int, default=8, help="sites at a time (default 8)")
     ap.add_argument("--timeout", type=float, default=480, help="seconds before a site is killed (default 480)")
     ap.add_argument("--tries", type=int, default=3, help="tries for a site that crashes or is killed (default 3)")
@@ -98,10 +100,10 @@ def main() -> None:
     with (ROOT / "data" / "sites.csv").open() as f:
         sites = [row["domain"] for row in csv.DictReader(f)]
     if args.sample:
-        sites = random.Random(0).sample(sites, args.sample)
+        sites = random.Random(args.seed).sample(sites, args.sample)
 
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # so that crawl kills the children
-    crawl(sites, ROOT / "data" / "raw", ROOT / "data" / "crawl.jsonl", args.workers, args.timeout, args.tries)
+    crawl(sites, args.out / "raw", args.out / "crawl.jsonl", args.workers, args.timeout, args.tries)
 
 
 if __name__ == "__main__":
