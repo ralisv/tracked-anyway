@@ -4,7 +4,7 @@ from pathlib import Path
 
 from playwright.sync_api import Error as PlaywrightError
 
-from tracked_anyway.visit import settled, visit
+from tracked_anyway.visit import screenshot, settled, visit
 
 
 def test_visit_records_page_state_and_network(fake_web, tmp_path):
@@ -34,6 +34,18 @@ def test_visit_survives_a_failed_load(fake_web):
     context.route("**/*", lambda route: route.abort())
     state, _ = visit(context.new_page(), "http://down.test/", fingerprinting, dwell=0)
     assert "ERR_FAILED" in state["error"]
+
+
+def test_screenshot_does_not_wait_for_fonts_that_never_arrive(fake_web):
+    context, _ = fake_web
+    context.route("**/*.woff2", lambda route: None)  # never answered
+    page = context.new_page()
+    page.set_content(
+        "<style>@font-face {font-family: f; src: url(http://site.test/f.woff2)}</style>"
+        "<p style='font-family: f'>Ahoj</p>",
+        wait_until="domcontentloaded",
+    )
+    assert screenshot(page)[4:12] == b"ftypavif"
 
 
 def test_visit_reads_a_page_in_its_own_charset(fake_web):

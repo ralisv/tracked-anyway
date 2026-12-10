@@ -1,5 +1,6 @@
 """One visit: load a page, wait, and return its state. The network log comes from Playwright's HAR recording."""
 
+import base64
 import io
 import os
 import re
@@ -60,9 +61,15 @@ def frame_storage(frame: Frame) -> dict[str, Any]:
 
 
 def screenshot(page: Page) -> bytes:
-    """The visible part of the page as AVIF: about a third of a JPEG's size, with small text still sharp."""
+    """The visible part of the page as AVIF: about a third of a JPEG's size, with small text still sharp.
+    If Playwright's screenshot fails, e.g. after 10 s of waiting for web fonts that never arrive, Chrome's
+    own capture, which doesn't wait for fonts, takes it."""
+    try:
+        png = page.screenshot(timeout=10_000)
+    except PlaywrightError:
+        png = base64.b64decode(page.context.new_cdp_session(page).send("Page.captureScreenshot")["data"])
     out = io.BytesIO()
-    Image.open(io.BytesIO(page.screenshot())).convert("RGB").save(out, "AVIF", quality=50, speed=6)
+    Image.open(io.BytesIO(png)).convert("RGB").save(out, "AVIF", quality=50, speed=6)
     return out.getvalue()
 
 
