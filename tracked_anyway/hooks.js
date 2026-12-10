@@ -96,9 +96,10 @@
 
   // Device and browser details. Each is common on its own; many from one script is a sweep.
   for (const name of ["hardwareConcurrency", "deviceMemory", "platform", "languages", "plugins",
-                      "mimeTypes", "maxTouchPoints", "webdriver", "connection", "pdfViewerEnabled"])
+                      "mimeTypes", "maxTouchPoints", "webdriver", "connection", "pdfViewerEnabled", "vendor"])
     hook(Navigator.prototype, name, () => note("navigator." + name));
-  for (const name of ["width", "height", "availWidth", "availHeight", "colorDepth", "pixelDepth"])
+  for (const name of ["width", "height", "availWidth", "availHeight", "availLeft", "availTop",
+                      "colorDepth", "pixelDepth"])
     hook(Screen.prototype, name, () => note("screen." + name));
   hook(window.NavigatorUAData?.prototype, "getHighEntropyValues", (_, a) => note("navigator.uaHighEntropy", a[0]));
   hook(Navigator.prototype, "getBattery", () => note("navigator.getBattery"));
@@ -106,4 +107,19 @@
   hook(window.SpeechSynthesis?.prototype, "getVoices", () => note("speech.getVoices"));
   hook(Intl.DateTimeFormat.prototype, "resolvedOptions", () => note("intl.resolvedOptions"));
   hook(window, "RTCPeerConnection", () => note("webrtc.peerConnection"));
+
+  // Which media formats, permissions, storage, GPU and keyboard layout the browser has.
+  hook(HTMLMediaElement.prototype, "canPlayType", (_, a) => note("media.canPlayType", a[0]));
+  hook(window.MediaSource, "isTypeSupported", (_, a) => note("media.isTypeSupported", a[0]));
+  hook(window.MediaRecorder, "isTypeSupported", (_, a) => note("media.isTypeSupported", a[0]));
+  hook(window.Permissions?.prototype, "query", (_, a) => note("permissions.query", a[0]?.name));
+  hook(window.StorageManager?.prototype, "estimate", () => note("storage.estimate"));
+  hook(window.GPU?.prototype, "requestAdapter", () => note("webgpu.adapter"));
+  hook(window.GPUAdapter?.prototype, "info", () => note("webgpu.adapterInfo"));
+  hook(window.Keyboard?.prototype, "getLayoutMap", () => note("keyboard.layout"));
+  hook(window.AudioContext?.prototype, "baseLatency", () => note("audio.baseLatency"));
+
+  // Media queries ordinary pages rarely ask (unlike dark mode or less motion), so asking is telling.
+  const RARE_QUERY = /color-gamut|dynamic-range|forced-colors|inverted-colors|monochrome|prefers-contrast|transparency/;
+  hook(window, "matchMedia", (_, a) => RARE_QUERY.test(a[0]) && note("css.matchMedia", a[0]));
 })();

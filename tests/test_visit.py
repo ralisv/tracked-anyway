@@ -79,8 +79,8 @@ def test_settled_reads_again_while_the_page_moves(fake_web):
 
 def test_visit_records_fingerprinting_by_script(fake_web):
     context, fingerprinting = fake_web
-    state, _ = visit(context.new_page(), "http://fp.test/", fingerprinting, dwell=1)
-    calls = {c["api"]: c for c in state["fingerprinting"] if c["script"] == "http://fp.test/fp.js"}
+    state, _ = visit(context.new_page(), "https://fp.test/", fingerprinting, dwell=1)  # some APIs need https
+    calls = {c["api"]: c for c in state["fingerprinting"] if c["script"] == "https://fp.test/fp.js"}
     assert calls.keys() == {
         "canvas.text",
         "canvas.read",
@@ -88,7 +88,17 @@ def test_visit_records_fingerprinting_by_script(fake_web):
         "audio.offlineContext",
         "fonts.check",
         "navigator.hardwareConcurrency",
+        "media.canPlayType",
+        "media.isTypeSupported",
+        "permissions.query",
+        "storage.estimate",
+        "css.matchMedia",
+        "screen.availLeft",
+        "navigator.vendor",
+        "audio.baseLatency",
     }
     assert calls["canvas.text"]["extra"] == ["Cwm fjordbank glyphs vext quiz"]
     assert calls["webgl.unmasked"]["extra"] == ["renderer"]
+    assert calls["permissions.query"]["extra"] == ["notifications"]
+    assert calls["css.matchMedia"]["extra"] == ["(color-gamut: p3)"]
     assert fingerprinting == []

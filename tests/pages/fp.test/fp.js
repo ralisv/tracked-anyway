@@ -9,3 +9,12 @@ gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_W
 new OfflineAudioContext(1, 5000, 44100);
 document.fonts.check("12px Arial");
 navigator.hardwareConcurrency;
+document.createElement("video").canPlayType("video/mp4");
+MediaSource.isTypeSupported("video/webm");
+navigator.permissions.query({ name: "notifications" });
+navigator.storage?.estimate(); // only on https
+matchMedia("(color-gamut: p3)");
+matchMedia("(prefers-color-scheme: dark)"); // ordinary, not counted
+screen.availLeft;
+navigator.vendor;
+new AudioContext().baseLatency;
