@@ -49,13 +49,14 @@ def branch(
 def save(folder: Path, record: dict[str, Any], shots: dict[str, bytes]) -> None:
     """Writes each screenshot to <key>.avif, replacing those of an earlier try, then record to
     record.json.zst. The record comes last and whole (written under another name, then renamed), so it
-    exists only if the branch finished."""
+    exists only if the branch finished. Dates from the page (Playwright makes JS dates datetimes, e.g. in
+    a TCF answer) are saved as text."""
     for old in folder.glob("*.avif"):
         old.unlink()
     for key, shot in shots.items():
         (folder / f"{key}.avif").write_bytes(shot)
     part = folder / "record.json.zst.part"
-    part.write_bytes(zstd.compress(json.dumps(record, ensure_ascii=False).encode()))
+    part.write_bytes(zstd.compress(json.dumps(record, ensure_ascii=False, default=str).encode()))
     part.replace(folder / "record.json.zst")
 
 

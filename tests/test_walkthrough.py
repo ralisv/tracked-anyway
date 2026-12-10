@@ -1,5 +1,6 @@
 import json
 from compression import zstd
+from datetime import UTC, datetime
 
 from tracked_anyway.walkthrough import branch, save
 
@@ -24,3 +25,9 @@ def test_saves_screenshots_and_then_the_record_replacing_an_earlier_try(tmp_path
     save(tmp_path, {"url": "http://á.test/"}, {"before": b"1", "after": b"2"})
     assert sorted(p.name for p in tmp_path.iterdir()) == ["after.avif", "before.avif", "record.json.zst"]
     assert json.loads(zstd.decompress((tmp_path / "record.json.zst").read_bytes())) == {"url": "http://á.test/"}
+
+
+def test_saves_dates_from_the_page_as_text(tmp_path):
+    save(tmp_path, {"tcf": {"lastUpdated": datetime(2026, 12, 10, tzinfo=UTC)}}, {})
+    record = json.loads(zstd.decompress((tmp_path / "record.json.zst").read_bytes()))
+    assert record == {"tcf": {"lastUpdated": "2026-12-10 00:00:00+00:00"}}
