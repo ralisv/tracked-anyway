@@ -1,4 +1,5 @@
 import json
+import time
 import zipfile
 from pathlib import Path
 
@@ -29,11 +30,12 @@ def test_visit_records_page_state_and_network(fake_web, tmp_path):
     assert "http://tracker.test/pixel?id=42" in requests
 
 
-def test_visit_survives_a_failed_load(fake_web):
+def test_visit_survives_a_failed_load_without_the_pause(fake_web):
     context, fingerprinting = fake_web
     context.route("**/*", lambda route: route.abort())
-    state, _ = visit(context.new_page(), "http://down.test/", fingerprinting, dwell=0)
-    assert "ERR_FAILED" in state["error"]
+    began = time.monotonic()
+    state, _ = visit(context.new_page(), "http://down.test/", fingerprinting, dwell=5)
+    assert state["error"].startswith("Page.goto: net::ERR_FAILED") and time.monotonic() - began < 2
 
 
 def test_screenshot_does_not_wait_for_fonts_that_never_arrive(fake_web):

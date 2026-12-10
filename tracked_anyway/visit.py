@@ -99,9 +99,9 @@ def settled(page: Page, read: Callable[[Page], Any], tries: int = 5) -> Any:
 
 
 def visit(page: Page, url: str, fingerprinting: list, dwell: float = 15) -> tuple[dict[str, Any], bytes]:
-    """Loads url, waits dwell seconds, and returns the page's state and a screenshot. The state
-    takes the fingerprinting reports so far. Request bodies are kept here, because the HAR log
-    without contents drops them."""
+    """Loads url, waits dwell seconds unless the site is down, and returns the page's state and a
+    screenshot. The state takes the fingerprinting reports so far. Request bodies are kept here,
+    because the HAR log without contents drops them."""
     posts = []
 
     def on_request(request: Request) -> None:
@@ -115,6 +115,8 @@ def visit(page: Page, url: str, fingerprinting: list, dwell: float = 15) -> tupl
         state |= {"status": response and response.status, "server_html": server_html(response)}
     except PlaywrightError as e:
         state["error"] = str(e).splitlines()[0]
+        if state["error"].startswith("Page.goto: net::"):  # a dead site; a timed-out one may still load in the pause
+            dwell = 0
     page.wait_for_timeout(dwell * 1000)
     page.wait_for_load_state("domcontentloaded")  # a navigation still under way, e.g. to an error page
     page.remove_listener("request", on_request)
