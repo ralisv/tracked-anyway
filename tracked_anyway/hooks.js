@@ -4,6 +4,13 @@
   const NativeError = Error;
   const calls = new Map();
 
+  // Bot checks spot these names on window; Playwright's stub finds its binding through _global instead.
+  const send = window.__fpReport;
+  const controller = window.__playwright__binding__controller__;
+  if (controller) controller._global = { __playwright__binding__: window.__playwright__binding__ };
+  const names = ["__fpReport", "__playwright__binding__", "__playwright__binding__controller__"];
+  for (const name of names) delete window[name];
+
   /** The address of the script calling a hooked API: the first web address on the stack. Our own
    *  code has none, and code run by eval counts as its caller's. */
   function caller() {
@@ -26,10 +33,10 @@
 
   /** Sends the counts since the last report to Python, then starts afresh. */
   function report() {
-    if (!calls.size || typeof window.__fpReport !== "function") return;
+    if (!calls.size || typeof send !== "function") return;
     const batch = [...calls.values()].map((call) => ({ ...call, extra: [...call.extra] }));
     calls.clear();
-    window.__fpReport(batch).catch(() => {});
+    send(batch).catch(() => {});
   }
   setInterval(report, 500);
   addEventListener("pagehide", report);
