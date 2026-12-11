@@ -1,0 +1,60 @@
+"""Charts for the notebooks, in one quiet style: bars with the first row on top, a light grid, and fixed
+colors for the states and choices."""
+
+import matplotlib.pyplot as plt
+import pandas as pd
+from matplotlib.axes import Axes
+from matplotlib.ticker import PercentFormatter
+
+BLUE, GRAY, RED = "#257de0", "#c2c2c2", "#ec4647"
+STATE_COLORS = {"before": "#8a8a8a", "after reject": "#f47230", "after accept": "#00b894"}
+CHOICE_COLORS = {"reject": "#f47230", "accept": "#00b894"}
+STYLE = {
+    "figure.dpi": 110,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.edgecolor": GRAY,
+    "axes.grid": True,
+    "axes.axisbelow": True,
+    "axes.titlesize": "medium",
+    "axes.titlelocation": "left",
+    "axes.labelcolor": "#666666",
+    "grid.color": "#e7e7e7",
+    "xtick.color": "#666666",
+    "ytick.color": "#666666",
+    "legend.frameon": False,
+}
+
+
+def bars(
+    data: pd.Series | pd.DataFrame,
+    label: str,
+    colors: str | dict[str, str] = BLUE,
+    title: str = "",
+    percent: bool = False,
+    vertical: bool = False,
+    stacked: bool = False,
+    ax: Axes | None = None,
+) -> Axes:
+    """A bar per row of data, horizontal with the first row on top, unless vertical. A DataFrame gets a bar
+    per column in each row, or one stacked bar, colored by colors[column] and named in a legend in column
+    order. label names the axis of the values; percent shows them as percentages."""
+    frame = data.to_frame() if isinstance(data, pd.Series) else data
+    if not vertical:  # pandas draws the first row, and the first column of a group, at the bottom
+        frame = frame.iloc[::-1] if stacked else frame.iloc[::-1, ::-1]
+    color = [colors[column] for column in frame.columns] if isinstance(colors, dict) else colors
+    if ax is None:
+        per_row = 0.3 + 0.12 * (len(frame.columns) - 1) * (not stacked)
+        ax = plt.subplots(figsize=(7, 3.5 if vertical else max(2, 1 + per_row * len(frame))))[1]
+    draw = frame.plot.bar if vertical else frame.plot.barh
+    draw(ax=ax, width=0.8, color=color, stacked=stacked, edgecolor="white", linewidth=1, legend=False, rot=0)
+    ax.set(title=title, xlabel="" if vertical else label, ylabel=label if vertical else "")
+    ax.grid(axis="x" if vertical else "y", visible=False)
+    if percent:
+        (ax.yaxis if vertical else ax.xaxis).set_major_formatter(PercentFormatter(1, decimals=0))
+    if len(frame.columns) > 1:
+        handles, names = ax.get_legend_handles_labels()
+        flip = not vertical and not stacked
+        legend = (handles[::-1], names[::-1]) if flip else (handles, names)
+        ax.legend(*legend, loc="upper left", bbox_to_anchor=(1, 1))  # beside the plot, never over a bar
+    return ax
