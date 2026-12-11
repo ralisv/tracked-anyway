@@ -135,6 +135,29 @@ def test_visit_records_fingerprinting_by_script(fake_web):
         "webgl.parameter",
         "webgl.getExtension",
         "element.offsetWidth",
+        "audio.read",
+        "fonts.fontFace",
+        "range.getClientRects",
+        "svg.getComputedTextLength",
+        "navigator.connection",
+        "navigator.connection.rtt",
+        "navigator.uaData.toJSON",
+        "visualViewport.scale",
+        "storage.localStorage",
+        "worker.start",
+        "document.createEvent",
+        "document.attributeNames",
+        "function.toString",
+        "element.getClientRects",  # in the new frame, still credited to the script
+        "media.codecSupported",
+        "webauthn.isUserVerifyingPlatformAuthenticatorAvailable",
+        "navigator.requestMediaKeySystemAccess",
+        # every getter on navigator, also those that lead to other APIs
+        "navigator.permissions",
+        "navigator.storage",
+        "navigator.userAgentData",
+        "navigator.mediaCapabilities",
+        "navigator.usb",
     }
     assert calls["canvas.text"]["extra"] == ["Cwm fjordbank glyphs vext quiz"]
     assert calls["webgl.unmasked"]["extra"] == ["renderer"]
@@ -144,4 +167,8 @@ def test_visit_records_fingerprinting_by_script(fake_web):
     assert calls["css.matchMedia"]["extra"] == ["(color-gamut: p3)"]
     assert calls["intl.resolvedOptions"]["extra"] == ["NumberFormat"]
     assert calls["element.offsetWidth"]["extra"] == ["Arial"]
+    assert calls["fonts.fontFace"]["extra"] == ["Arial"]
+    assert calls["document.createEvent"]["extra"] == ["TouchEvent"]
+    assert calls["function.toString"]["extra"] == ["toDataURL"]
+    assert calls["media.codecSupported"]["extra"] == ["vp8"]
     assert fingerprinting == []

@@ -41,3 +41,23 @@ const span = document.createElement("span");
 span.style.fontFamily = "Arial";
 document.documentElement.append(span);
 span.offsetWidth;
+new AudioBuffer({ length: 1, sampleRate: 44100 }).copyFromChannel(new Float32Array(1), 0);
+new FontFace("Arial", "local(Arial)");
+document.createRange().getClientRects();
+document.createElementNS("http://www.w3.org/2000/svg", "text").getComputedTextLength();
+navigator.connection.rtt;
+navigator.userAgentData.toJSON();
+visualViewport.scale;
+localStorage.length;
+new Worker(URL.createObjectURL(new Blob([""])));
+try { document.createEvent("TouchEvent"); } catch {}
+document.documentElement.getAttributeNames();
+Function.prototype.toString.call(HTMLCanvasElement.prototype.toDataURL);
+VideoDecoder.isConfigSupported({ codec: "vp8" }).catch(() => {});
+PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => {});
+navigator.requestMediaKeySystemAccess("org.w3.clearkey", [{}]).catch(() => {});
+// Measured in a new frame's first page, before the frame loads, as FingerprintJS does.
+const frame = document.createElement("iframe");
+frame.srcdoc = "<!doctype html>";
+document.documentElement.append(frame);
+frame.contentDocument.documentElement.getClientRects();
