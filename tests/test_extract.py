@@ -46,7 +46,20 @@ def visit(start, end, dialogs, cookies):
         "html": "<p>A</p>",
         "text": "A",
         "frames": [
-            {"url": "https://a.test/", "parent": None, "origin": "https://a.test", "local": {"id": "42"}, "session": {}}
+            {
+                "url": "https://a.test/",
+                "parent": None,
+                "origin": "https://a.test",
+                "local": {"id": "42"},
+                "session": {},
+            },
+            {  # Shopify's sandbox frame swaps in an object for localStorage, whose methods and length come along
+                "url": "https://a.test/web-pixels",
+                "parent": "https://a.test/",
+                "origin": "https://a.test",
+                "local": {"getItem": None, "length": 0},
+                "session": {},
+            },
         ],
         "consent": {"tcf": {"cmpId": 7}, "dialogs": dialogs},
         "cookies": cookies,

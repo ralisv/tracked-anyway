@@ -48,7 +48,8 @@ def visit_rows(key: dict[str, str], visit: dict[str, Any], rows: Rows) -> None:
     for frame in visit["frames"]:
         for kind in ("local", "session"):
             for name, value in frame.get(kind, {}).items():
-                rows["storage"].append(key | {"frame": frame["url"], "kind": kind, "key": name, "value": value})
+                if isinstance(value, str):  # a site's stand-in for localStorage also lists its methods and length
+                    rows["storage"].append(key | {"frame": frame["url"], "kind": kind, "key": name, "value": value})
 
 
 def screen_rows(key: dict[str, str], consent: dict[str, Any], rows: Rows) -> None:
