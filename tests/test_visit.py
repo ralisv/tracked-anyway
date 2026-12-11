@@ -1,11 +1,13 @@
+import io
 import json
 import time
 import zipfile
 from pathlib import Path
 
+from PIL import Image
 from playwright.sync_api import Error as PlaywrightError
 
-from tracked_anyway.visit import screenshot, settled, visit
+from tracked_anyway.visit import TALLEST, full_screenshot, screenshot, settled, visit
 
 
 def test_visit_records_page_state_and_network(fake_web, tmp_path):
@@ -57,6 +59,16 @@ def test_screenshot_does_not_wait_for_fonts_that_never_arrive(fake_web):
         wait_until="domcontentloaded",
     )
     assert screenshot(page)[4:12] == b"ftypavif"
+
+
+def test_full_screenshot_takes_the_whole_page_without_scrolling(fake_web):
+    context, _ = fake_web
+    page = context.new_page()
+    for height, expected in ((3000, 3000), (40_000, TALLEST)):
+        page.set_content(f"<body style='margin: 0'><div style='height: {height}px; width: 5000px'></div>")
+        shot = full_screenshot(page)
+        assert shot and Image.open(io.BytesIO(shot)).size == (1920, expected)
+        assert page.evaluate("scrollY") == 0
 
 
 def test_visit_reads_a_page_in_its_own_charset(fake_web):

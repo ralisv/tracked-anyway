@@ -17,7 +17,7 @@ def test_records_before_the_choice_and_after_loading_again(fake_web):
     assert {c["name"]: c["value"] for c in record["after"]["cookies"]}["consent"] == "reject"
     assert "navigator.hardwareConcurrency" in apis(record["clicks"]["fingerprinting"])
     assert "navigator.hardwareConcurrency" not in apis(record["after"]["fingerprinting"])
-    assert list(shots) == ["before", "step-1", "step-2", "after"]
+    assert list(shots) == ["before", "before-full", "step-1", "step-2", "after", "after-full"]
 
 
 def test_saves_screenshots_and_then_the_record_replacing_an_earlier_try(tmp_path):

@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import Browser, Page, sync_playwright
 
 from tracked_anyway.consent.click import Choice, click_through
-from tracked_anyway.visit import launch, new_context, visit
+from tracked_anyway.visit import full_screenshot, launch, new_context, visit
 
 ROOT = Path(__file__).resolve().parent.parent
 CHOICES: tuple[Choice, ...] = ("reject", "accept")
@@ -35,15 +35,19 @@ def branch(
 ) -> tuple[dict[str, Any], dict[str, bytes]]:
     """Records url before any choice, clicks toward choice, then loads url again and records it after.
     Fingerprinting while clicking goes to the click log. Returns the record and the screenshots: before,
-    one after each click (step-<n> for click step n), after. Step 0 is the screen before."""
+    before-full (the whole page), one after each click (step-<n> for click step n), after, after-full.
+    Step 0 is the screen before. A full page Chrome couldn't take is left out."""
     before, before_shot = visit(page, url, fingerprinting, dwell)
+    before_full = full_screenshot(page)
     clicks, step_shots = click_through(page, choice)
     clicks["fingerprinting"] = fingerprinting.copy()
     fingerprinting.clear()
     after, after_shot = visit(page, url, fingerprinting, dwell)
+    after_full = full_screenshot(page)
     steps = {f"step-{i}": shot for i, shot in enumerate(step_shots) if i > 0}
-    shots = {"before": before_shot, **steps, "after": after_shot}
-    return {"url": url, "choice": choice, "before": before, "clicks": clicks, "after": after}, shots
+    shots = {"before": before_shot, "before-full": before_full, **steps, "after": after_shot, "after-full": after_full}
+    record = {"url": url, "choice": choice, "before": before, "clicks": clicks, "after": after}
+    return record, {key: shot for key, shot in shots.items() if shot is not None}
 
 
 def save(folder: Path, record: dict[str, Any], shots: dict[str, bytes]) -> None:
