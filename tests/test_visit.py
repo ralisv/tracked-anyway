@@ -38,6 +38,15 @@ def test_visit_survives_a_failed_load_without_the_pause(fake_web):
     assert state["error"].startswith("Page.goto: net::ERR_FAILED") and time.monotonic() - began < 2
 
 
+def test_visit_survives_a_frame_whose_page_never_arrives(fake_web):
+    context, fingerprinting = fake_web
+    context.route("http://never.test/**", lambda route: None)  # never answered
+    state, _ = visit(context.new_page(), "http://stall.test/", fingerprinting, dwell=0)
+    stalled = [f for f in state["frames"] if f["url"] == ""]
+    assert len(stalled) == 1 and "Timeout 5000ms exceeded" in stalled[0]["error"]
+    assert state["text"] == "Ahoj"
+
+
 def test_screenshot_does_not_wait_for_fonts_that_never_arrive(fake_web):
     context, _ = fake_web
     context.route("**/*.woff2", lambda route: None)  # never answered

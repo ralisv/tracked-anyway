@@ -14,7 +14,7 @@ from PIL import Image
 from playwright.sync_api import Browser, BrowserContext, Frame, Page, Playwright, Request, Response
 from playwright.sync_api import Error as PlaywrightError
 
-from tracked_anyway.consent.dialog import OPEN_SHADOW, find_dialogs
+from tracked_anyway.consent.dialog import OPEN_SHADOW, find_dialogs, read
 
 HOOKS = Path(__file__).with_name("hooks.js")
 STORAGE_JS = "() => ({origin: location.origin, local: {...localStorage}, session: {...sessionStorage}})"
@@ -54,7 +54,7 @@ def new_context(browser: Browser, har_path: Path) -> tuple[BrowserContext, list[
 
 def frame_storage(frame: Frame) -> dict[str, Any]:
     try:
-        storage = frame.evaluate(STORAGE_JS)
+        storage = read(frame, STORAGE_JS)
     except PlaywrightError as e:
         storage = {"error": str(e).splitlines()[0]}
     return {"url": frame.url, "parent": frame.parent_frame and frame.parent_frame.url, **storage}

@@ -19,11 +19,17 @@ TCF_PING_JS = """() => new Promise((resolve) => {
 })"""
 
 
+def read(frame: Frame, js: str, arg: Any = None) -> Any:
+    """What js returns in frame, like frame.evaluate, but given up after 5 s: evaluate waits forever on a
+    frame whose page never arrives. js must return something truthy, which wait_for_function waits for."""
+    return frame.wait_for_function(js, arg=arg, timeout=5_000, polling=100).json_value()
+
+
 def frame_dialogs(frame: Frame) -> list[dict[str, Any]]:
     """The dialogs in one frame, numbered in the frame's order, with boxes in page coordinates; none if
     the frame is hidden."""
     try:
-        dialogs = frame.evaluate(DIALOG_JS, {"rules": RULES, "pick": None})
+        dialogs = read(frame, DIALOG_JS, {"rules": RULES, "pick": None})
         offset = frame.frame_element().bounding_box() if frame.parent_frame else {"x": 0, "y": 0}
     except PlaywrightError:
         return []
