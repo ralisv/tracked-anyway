@@ -86,6 +86,15 @@ def test_settled_reads_again_while_the_page_moves(fake_web):
     assert settled(page, read, tries=2) is None
 
 
+def test_visit_leaves_our_own_reading_of_the_page_out(fake_web):
+    context, fingerprinting = fake_web
+    page = context.new_page()
+    state, _ = visit(page, "http://banner.test/", fingerprinting, dwell=0)
+    assert state["consent"]["dialogs"]  # found by measuring the page, with hooked APIs
+    page.wait_for_timeout(1000)  # the hooks report twice a second
+    assert fingerprinting == []
+
+
 def test_visit_records_fingerprinting_by_script(fake_web):
     context, fingerprinting = fake_web
     state, _ = visit(context.new_page(), "https://fp.test/", fingerprinting, dwell=1)  # some APIs need https
@@ -105,9 +114,34 @@ def test_visit_records_fingerprinting_by_script(fake_web):
         "screen.availLeft",
         "navigator.vendor",
         "audio.baseLatency",
+        "audio.sampleRate",
+        "navigator.userAgent",
+        "navigator.javaEnabled",
+        "navigator.uaData.brands",
+        "window.devicePixelRatio",
+        "screen.orientation",
+        "history.length",
+        "performance.memory",
+        "date.timezoneOffset",
+        "intl.resolvedOptions",
+        "media.decodingInfo",
+        "permissions.notification",
+        "storage.persisted",
+        "devices.usb",
+        "webrtc.capabilities",
+        "css.supports",
+        "math.sinh",
+        "canvas.isPointInPath",
+        "webgl.parameter",
+        "webgl.getExtension",
+        "element.offsetWidth",
     }
     assert calls["canvas.text"]["extra"] == ["Cwm fjordbank glyphs vext quiz"]
     assert calls["webgl.unmasked"]["extra"] == ["renderer"]
+    assert calls["webgl.parameter"]["extra"] == ["7938"]
+    assert calls["webgl.getExtension"]["extra"] == ["WEBGL_debug_renderer_info"]
     assert calls["permissions.query"]["extra"] == ["notifications"]
     assert calls["css.matchMedia"]["extra"] == ["(color-gamut: p3)"]
+    assert calls["intl.resolvedOptions"]["extra"] == ["NumberFormat"]
+    assert calls["element.offsetWidth"]["extra"] == ["Arial"]
     assert fingerprinting == []
