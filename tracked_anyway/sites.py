@@ -10,20 +10,21 @@ TRANCO_ID = "648YX"
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def download_tranco(list_id: str = TRANCO_ID) -> Path:
-    """Path to the full list, downloaded into data/tranco/ on first use."""
-    path = ROOT / "data" / "tranco" / f"{list_id}.csv"
+def download(url: str, path: Path) -> Path:
+    """path, downloaded from url on first use: written, then renamed, so a crash never leaves half a file."""
     if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        url = f"https://tranco-list.eu/download/{list_id}/1000000"
         with urllib.request.urlopen(url, timeout=120) as response:
             data = response.read()
-
-        # Write, then rename, so a crash never leaves a half-written list
+        path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_suffix(".part")
         part.write_bytes(data)
         part.replace(path)
     return path
+
+
+def download_tranco(list_id: str = TRANCO_ID) -> Path:
+    """Path to the full list, downloaded into data/tranco/ on first use."""
+    return download(f"https://tranco-list.eu/download/{list_id}/1000000", ROOT / "data" / "tranco" / f"{list_id}.csv")
 
 
 def cz_sites(rows: Iterable[Sequence[str]], n: int | None = None) -> list[tuple[int, int, str]]:

@@ -13,7 +13,6 @@ import argparse
 import functools
 import json
 import re
-import urllib.request
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -21,7 +20,7 @@ from urllib.parse import urlsplit
 import pandas as pd
 import tldextract
 
-from tracked_anyway.sites import ROOT
+from tracked_anyway.sites import ROOT, download
 
 COMMIT = "978bafaa58a83eba4a1198458b0803a677a13680"  # 2026-12-03
 TDS = ROOT / "data" / f"tds-{COMMIT[:7]}.json"
@@ -34,15 +33,9 @@ pattern = functools.cache(re.compile)
 
 def download_tds(path: Path = TDS) -> Path:
     """Path to DuckDuckGo's list at COMMIT, downloaded on first use."""
-    if not path.exists():
-        url = f"https://raw.githubusercontent.com/duckduckgo/tracker-blocklists/{COMMIT}/web/v6/extension-tds.json"
-        with urllib.request.urlopen(url, timeout=120) as response:
-            data = response.read()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        part = path.with_suffix(".part")
-        part.write_bytes(data)
-        part.replace(path)
-    return path
+    return download(
+        f"https://raw.githubusercontent.com/duckduckgo/tracker-blocklists/{COMMIT}/web/v6/extension-tds.json", path
+    )
 
 
 def load(tds: Path | None = None) -> Lists:

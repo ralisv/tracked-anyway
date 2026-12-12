@@ -7,3 +7,4 @@ target-version = "py314"
 
 [tool.pyright]
 typeCheckingMode = "standard"
+include = ["tracked_anyway", "tests", "notebooks"]
