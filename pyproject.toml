@@ -1,3 +1,16 @@
+[project]
+name = "tracked-anyway"
+version = "0.1.0"
+requires-python = "==3.14.*"
+dependencies = []  # the rest comes from the flake
+
+[dependency-groups]
+gpu = ["vllm==0.35.0", "pydantic", "pandas", "pyarrow", "pillow", "numpy", "tqdm"]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+exclude-dependencies = ["ninja"]  # else FlashInfer JIT-compiles kernels, which needs CUDA headers
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

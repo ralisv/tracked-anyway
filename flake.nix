@@ -20,6 +20,8 @@
             ps.ipykernel
             ps.papermill
             ps.scikit-learn
+            ps.statsmodels
+            ps.seaborn
             ps.matplotlib
             ps.pillow
             ps.tldextract

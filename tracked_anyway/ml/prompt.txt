@@ -1,0 +1,21 @@
+The images show one Czech website, loaded in a fresh browser before any cookie choice:
+- the visible screen, with the cookie consent dialog if there is one;
+- the top of the full page (screens 1 to 3), and, if the page is longer, screens 4 to 6;
+- if there is a cookie consent dialog, a sharp crop of it.
+
+Describe what a visitor can see. Answer only with JSON with these fields:
+- site_kind, one of: {site_kind}.
+  (online shop: sells products with prices; education: schools, universities, courses, learning materials;
+  government or public institution: ministries, towns, public offices and agencies.)
+- operator, who runs the site, one of: {operator}.
+- look, one of: {look}.
+- {elements}: true only if the element is clearly visible in any image, else false.
+- dialog_position, where the cookie dialog sits on the visible screen, one of:
+  {dialog_position}.
+- reject_button_on_first_screen: the dialog shows a button that rejects all (e.g. "Odmítnout vše",
+  "Odmítnout", "Pouze nezbytné"); false if there is no dialog.
+- settings_button_on_first_screen: the dialog shows a button that opens detailed cookie settings
+  (e.g. "Nastavení", "Přizpůsobit"); false if there is no dialog.
+- accept_more_prominent_than_reject: the accept button stands out more (filled color, size) than the reject
+  or settings option; false if there is no dialog.
+- offers_paid_alternative: the dialog offers a paid subscription instead of accepting cookies.
