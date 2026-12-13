@@ -1,6 +1,6 @@
 import pandas as pd
 
-from tracked_anyway.analysis import clean, outcome, per_visit, state, usable
+from tracked_anyway.analysis import clean, confidence_interval, outcome, per_visit, share, state, usable
 
 VISITS = pd.DataFrame(
     {
@@ -66,3 +66,20 @@ def test_keeps_branches_with_both_visits_ok():
     ).assign(error=None, final_url="https://x.cz/")
     assert usable(branches, visits).to_dict() == {7: True, 6: True, 5: False, 4: True, 3: True, 2: False, 1: False}
     assert clean(branches, visits).tolist() == [True, False, False, True, True, False, False]
+
+
+def test_gives_confidence_intervals_for_a_share_and_a_difference():
+    values = pd.Series([1, 0, 1, 1, 0, 1, 0, 1, 1, 1] * 20)
+    low, high = confidence_interval(values)
+    assert low < values.mean() < high and abs(high - low - 2 * 1.96 * (0.7 * 0.3 / 200) ** 0.5) < 0.01
+    assert confidence_interval(values) == (low, high)  # the same seed, the same interval
+    assert confidence_interval(pd.Series([1.0] * 50)) == (1.0, 1.0)
+    low, high = confidence_interval(values, pd.Series([1, 0, 0, 0, 0] * 40))  # both drawn again: wider
+    assert low < values.mean() - 0.2 < high and abs(high - low - 2 * 1.96 * (0.21 / 200 + 0.16 / 200) ** 0.5) < 0.01
+    pairs = pd.Series([1, 1, 0, 0] * 50, index=[i // 2 for i in range(200)])  # 100 sites, two equal values each
+    low, high = confidence_interval(pairs)
+    assert abs(high - low - 2 * 1.96 * (0.25 / 100) ** 0.5) < 0.01  # as wide as for 100 values, not 200
+
+
+def test_writes_a_share_with_its_base_and_interval():
+    assert share(pd.Series([True, False, False, False] * 300)) == "300 of 1,200 (25.0%, CI 22.5%–27.5%)"

@@ -1,11 +1,12 @@
-"""Helpers for the analysis notebooks: how each visit went, its state, how many things it had, and which
-branches count.
+"""Helpers for the analysis notebooks: how each visit went, its state, how many things it had, which
+branches count, and confidence intervals.
 
 A visit is one load of a site, keyed by site, choice and phase ("before" or "after"), as in the
 visits table. Each branch has two: before the choice and after it. A branch is usable if both its visits are ok,
 and clean if the choice was also clicked.
 """
 
+import numpy as np
 import pandas as pd
 
 VISIT = ["site", "choice", "phase"]
@@ -50,3 +51,29 @@ def clean(branches: pd.DataFrame, visits: pd.DataFrame) -> pd.Series:
     """Whether each branch is clean, in the order of branches: usable, and the choice was clicked (result
     "done")."""
     return usable(branches, visits) & (branches["result"] == "done")
+
+
+def confidence_interval(
+    values: pd.Series, control: pd.Series | None = None, n: int = 2000, seed: int = 0
+) -> tuple[float, float]:
+    """A 95% confidence interval (low, high) for the mean of values (e.g. whether each site used an ID after
+    reject), or for that mean minus the mean of control (e.g. each site's change after a plain reload). By the
+    bootstrap: each group's sites are drawn again with replacement, n times, from a fixed seed; the interval
+    holds the middle 95% of the results. Values with the same index label are one site's and are drawn
+    together, so index them by site if a site can have more than one (e.g. both its branches)."""
+    rng = np.random.default_rng(seed)
+
+    def resampled_means(sample: pd.Series) -> np.ndarray:
+        sites = sample.groupby(level=0, sort=False).agg(["sum", "size"]).to_numpy(dtype=float)
+        drawn = sites[rng.integers(len(sites), size=(n, len(sites)))]
+        return drawn[..., 0].sum(axis=1) / drawn[..., 1].sum(axis=1)
+
+    results = resampled_means(values) - (0 if control is None else resampled_means(control))
+    low, high = np.percentile(results, [2.5, 97.5])
+    return float(low), float(high)
+
+
+def share(values: pd.Series) -> str:
+    """The share of true values as "k of n (p%, CI low–high%)", with the CI of confidence_interval."""
+    low, high = confidence_interval(values)
+    return f"{values.sum():,} of {len(values):,} ({values.mean():.1%}, CI {low:.1%}–{high:.1%})"
