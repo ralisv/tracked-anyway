@@ -36,6 +36,7 @@
     "Heureka Group": {
       "heureka.cz": "https://sluzby.heureka.cz/napoveda/overeno-jak-aktivovat/",
       "heureka.sk": "https://heureka.group/sk",
+      "heureka.group": "https://heureka.group/",
       "im9.cz": "https://im9.cz/iR/adminImages/mk-napoveda-cz-2020.pdf"
     },
     "Leadhub": {
@@ -103,6 +104,27 @@
     },
     "cpex.cz": {
       "categories": ["Ad Motivated Tracking", "Advertising"],
+      "default": "ignore",
+      "rules": [
+        { "rule": "cdn\\.cpex\\.cz/package/", "source": "https://cdn.cpex.cz/package/cpex-package.min.js" },
+        { "rule": "cdn\\.cpex\\.cz/settings/", "source": "https://cdn.cpex.cz/settings/production/vlm.js" },
+        {
+          "rule": "cdn\\.cpex\\.cz/(stage/)?hb/(prebid|postbid)/",
+          "source": "https://cdn.cpex.cz/package/cpex-package.min.js"
+        },
+        {
+          "rule": "cdn\\.cpex\\.cz/aam/|pixel\\.cpex\\.cz/uuid\\.js",
+          "source": "https://www.cpex.cz/pro-uzivatele/cookies/"
+        },
+        {
+          "rule": "cdn\\.cpex\\.cz/cookies/save\\.html\\?name=excp?&time=[1-9]",
+          "source": "https://cdn.cpex.cz/settings/production/mafra.js"
+        },
+        {
+          "rule": "cdn\\.cpex\\.cz/cookies/read\\.html\\?name=excp?\\b",
+          "source": "https://cdn.cpex.cz/cookies/read.html"
+        }
+      ],
       "source": "https://www.cpex.cz/"
     },
     "toplist.cz": {
@@ -120,8 +142,17 @@
     "heureka.cz": {
       "categories": ["Action Pixels", "Advertising"],
       "default": "ignore",
-      "rules": [{ "rule": "heureka\\.cz/direct/" }],
+      "rules": [
+        { "rule": "heureka\\.cz/direct/" },
+        { "rule": "heureka\\.cz/ocm/", "source": "https://sluzby.heureka.cz/napoveda/mereni-konverzi/" }
+      ],
       "source": "https://sluzby.heureka.cz/napoveda/overeno-jak-aktivovat/"
+    },
+    "heureka.group": {
+      "categories": ["Action Pixels", "Advertising"],
+      "default": "ignore",
+      "rules": [{ "rule": "heureka\\.group/ocm/|ocm\\.heureka\\.group" }],
+      "source": "https://cdn.heureka.group/ocm/sdk.js"
     },
     "tracking.srovname.cz": {
       "categories": ["Action Pixels", "Advertising"],
@@ -137,6 +168,8 @@
     },
     "ehub.cz": {
       "categories": ["Ad Motivated Tracking", "Advertising"],
+      "default": "ignore",
+      "rules": [{ "rule": "ehub\\.cz/system/scripts/", "source": "https://ehub.cz/system/scripts/click.js.php" }],
       "source": "https://ehub.cz/blog/post/novy-tracking"
     },
     "eu-1-id5-sync.com": {
