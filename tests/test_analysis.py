@@ -1,6 +1,6 @@
 import pandas as pd
 
-from tracked_anyway.analysis import outcome, per_visit, state
+from tracked_anyway.analysis import clean, outcome, per_visit, state, usable
 
 VISITS = pd.DataFrame(
     {
@@ -42,3 +42,27 @@ def test_counts_rows_per_visit_with_zeros_in_the_order_of_visits():
     )
     visits = VISITS.set_index(pd.Index([10, 11, 12, 13]))
     assert per_visit(rows, visits).to_dict() == {10: 2, 11: 0, 12: 0, 13: 1}
+
+
+def test_keeps_branches_with_both_visits_ok():
+    rows = [  # site, choice, result, status before, status after (None: no such visit)
+        ("a.cz", "reject", "done", 200, 200),
+        ("a.cz", "accept", "no dialog", 200, 200),
+        ("b.cz", "reject", "done", 200, 403),  # blocked after the click
+        ("b.cz", "accept", "done", 200, 200),
+        ("c.cz", "reject", "done", 200, 200),  # c.cz has no accept branch, which doesn't matter
+        ("d.cz", "reject", "done", 200, None),  # its after visit is missing
+        ("d.cz", "accept", "done", None, None),  # it has no visits
+    ]
+    branches = pd.DataFrame([row[:3] for row in rows], columns=["site", "choice", "result"]).set_axis(range(7, 0, -1))
+    visits = pd.DataFrame(
+        [
+            (s, c, phase, status)
+            for s, c, _, *statuses in rows
+            for phase, status in zip(("before", "after"), statuses)
+            if status is not None
+        ],
+        columns=["site", "choice", "phase", "status"],
+    ).assign(error=None, final_url="https://x.cz/")
+    assert usable(branches, visits).to_dict() == {7: True, 6: True, 5: False, 4: True, 3: True, 2: False, 1: False}
+    assert clean(branches, visits).tolist() == [True, False, False, True, True, False, False]

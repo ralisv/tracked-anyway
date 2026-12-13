@@ -1,7 +1,9 @@
-"""Helpers for the analysis notebook: how each visit went, its state, and how many things it had.
+"""Helpers for the analysis notebooks: how each visit went, its state, how many things it had, and which
+branches count.
 
 A visit is one load of a site, keyed by site, choice and phase ("before" or "after"), as in the
-visits table. Each branch has two: before the choice and after it.
+visits table. Each branch has two: before the choice and after it. A branch is usable if both its visits are ok,
+and clean if the choice was also clicked.
 """
 
 import pandas as pd
@@ -35,3 +37,16 @@ def per_visit(rows: pd.DataFrame, visits: pd.DataFrame) -> pd.Series:
     duplicate rows first."""
     keys = pd.MultiIndex.from_arrays([visits[key] for key in VISIT])
     return rows.value_counts(VISIT).reindex(keys, fill_value=0).set_axis(visits.index)
+
+
+def usable(branches: pd.DataFrame, visits: pd.DataFrame) -> pd.Series:
+    """Whether each branch can be measured, in the order of branches: both its visits are ok (see outcome).
+    visits need what outcome needs."""
+    ok_visits = (outcome(visits) == "ok").groupby([visits["site"], visits["choice"]]).sum().rename("ok visits")
+    return pd.Series(branches.join(ok_visits, on=["site", "choice"])["ok visits"]).eq(2)
+
+
+def clean(branches: pd.DataFrame, visits: pd.DataFrame) -> pd.Series:
+    """Whether each branch is clean, in the order of branches: usable, and the choice was clicked (result
+    "done")."""
+    return usable(branches, visits) & (branches["result"] == "done")
