@@ -3,7 +3,8 @@ tool itself saved, to set against the choice made. A signal already there before
 the click, and legitimate interest left on after reject is how many TCF tools work, not a refusal overridden.
 
 - consent_mode: Google's tags send gcs=G1<ad_storage><analytics_storage> with each hit, 1 for granted, 0 for
-  denied and - for not set, so G111 tells Google both were granted and G100 neither.
+  denied and - for not set, so G111 tells Google both were granted and G100 neither. analytics_consent sorts
+  each visit's Google Analytics hits by what they said about analytics storage.
 - tcf: the TC string a TCF consent tool keeps (the euconsent-v2 cookie) and passes to ad tech (gdpr_consent= in
   URLs) lists the purposes with consent and those claimed under legitimate interest (IAB TCF v2).
 - consent_records: the consent tool's own record, in cookieconsent's cc_cookie, OneTrust's OptanonConsent,
@@ -27,6 +28,8 @@ import pandas as pd
 from tracked_anyway.analysis import VISIT
 
 GCS_VALUE = r"G1[01-]{2}"
+# a Google Analytics hit: GA4's g/collect and g/s/collect, Universal Analytics' collect and j/collect
+GA_HIT = r"^https?://[^/]*(?:google-analytics\.com|analytics\.google\.com)/(?:[gj]/|g/s/)?collect"
 TC_YEARS = range(2019, 2031)  # when a TC string can have been made; other base64 values mostly fall outside
 # where the fields of a TC string's core segment are, in bits (IAB TCF v2)
 TC_VERSION, TC_CREATED = slice(0, 6), slice(6, 42)
@@ -60,6 +63,19 @@ def consent_mode(requests: pd.DataFrame) -> pd.DataFrame:
     return sent.groupby(VISIT, as_index=False).agg(
         gcs=("value", lambda values: sorted(set(values))), granted=("granted", "any")
     )
+
+
+def analytics_consent(requests: pd.DataFrame) -> pd.DataFrame:
+    """One row per visit that sent Google Analytics hits (GA_HIT), with what their gcs said about analytics
+    storage (`analytics`): "analytics denied in every hit" (G1x0), "no consent signal" (no hit sent gcs) or
+    "granted, unset or none in some hit"."""
+    hits = requests.loc[requests["url"].str.contains(GA_HIT), [*VISIT, "url"]]
+    gcs = hits["url"].str.extract(rf"[?&;]gcs=({GCS_VALUE})", expand=False)
+    hits = hits.assign(signal=gcs.notna(), denied=gcs.str[3] == "0")  # G1x0: analytics storage denied
+    visits = hits.groupby(VISIT, as_index=False).agg(signal=("signal", "any"), denied=("denied", "all"))
+    kinds = pd.Series("granted, unset or none in some hit", visits.index)
+    kinds = kinds.mask(~visits["signal"], "no consent signal").mask(visits["denied"], "analytics denied in every hit")
+    return visits[VISIT].assign(analytics=kinds)
 
 
 def decode_tc_string(value: str) -> TCString | None:

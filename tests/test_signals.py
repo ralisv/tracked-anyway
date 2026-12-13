@@ -3,7 +3,14 @@ from urllib.parse import quote
 
 import pandas as pd
 
-from tracked_anyway.signals import consent_mode, consent_records, decode_tc_string, granted_categories, tcf
+from tracked_anyway.signals import (
+    analytics_consent,
+    consent_mode,
+    consent_records,
+    decode_tc_string,
+    granted_categories,
+    tcf,
+)
 
 BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
@@ -51,6 +58,37 @@ def test_reads_google_consent_mode():
     ]
     assert found["gcs"].tolist() == [["G100", "G111"], ["G111"], ["G1--"], ["G101"], ["G111"], ["G100"]]
     assert found["granted"].tolist() == [True, True, False, True, True, False]  # G101 grants analytics alone
+
+
+def test_tells_what_google_analytics_hits_say():
+    requests = table(
+        [
+            ("a.cz", "reject", "before", "https://www.google-analytics.com/g/collect?v=2&gcs=G111&cid=1"),
+            ("a.cz", "reject", "before", "https://www.google-analytics.com/g/collect?v=2&gcs=G100&cid=1"),
+            ("a.cz", "reject", "after", "https://www.google-analytics.com/g/collect?v=2&gcs=G100&cid=1"),
+            ("a.cz", "reject", "after", "https://region1.analytics.google.com/g/collect?v=2&gcs=G1-0"),  # ad unset
+            ("a.cz", "accept", "after", "https://www.google-analytics.com/analytics.js"),  # no hit
+            ("a.cz", "accept", "after", "https://ad.doubleclick.net/activity;src=1;gcs=G100"),  # no GA hit
+            ("b.cz", "reject", "before", "https://www.google-analytics.com/g/collect?v=2&gcs=G100"),
+            ("b.cz", "reject", "before", "https://www.google-analytics.com/collect?v=1&cid=1"),  # without gcs
+            ("b.cz", "reject", "after", "https://www.google-analytics.com/collect?v=1&cid=1"),
+            ("b.cz", "reject", "clicking", "https://www.google-analytics.com/g/collect?v=2&gcs=G1--"),  # unset
+            ("c.cz", "reject", "after", "https://x.cz/?u=https://www.google-analytics.com/collect"),  # not at the start
+            ("d.cz", "reject", "after", "https://www.google-analytics.com/g/collect?v=2&gcs=G100&cid=1"),
+            ("d.cz", "reject", "after", "https://www.google-analytics.com/j/collect?v=1&cid=1"),  # Universal
+            ("e.cz", "reject", "after", "https://region1.analytics.google.com/g/s/collect?v=2&gcs=G100"),
+        ],
+        ["url"],
+    )
+    assert analytics_consent(requests).values.tolist() == [
+        ["a.cz", "reject", "after", "analytics denied in every hit"],
+        ["a.cz", "reject", "before", "granted, unset or none in some hit"],
+        ["b.cz", "reject", "after", "no consent signal"],
+        ["b.cz", "reject", "before", "granted, unset or none in some hit"],
+        ["b.cz", "reject", "clicking", "granted, unset or none in some hit"],
+        ["d.cz", "reject", "after", "granted, unset or none in some hit"],
+        ["e.cz", "reject", "after", "analytics denied in every hit"],
+    ]
 
 
 def test_decodes_tc_strings():
@@ -197,6 +235,7 @@ def test_handles_tables_without_signs():
     cookies = table([("a.cz", "reject", "after", "_ga", "GA1.1.1758716732.1796842067")], ["name", "value"])
     for found, columns in [
         (consent_mode(requests), ["gcs", "granted"]),
+        (analytics_consent(requests), ["analytics"]),
         (tcf(cookies, requests), ["consent", "interest"]),
         (consent_records(cookies), ["granted"]),
     ]:
