@@ -7,9 +7,9 @@ the click, and legitimate interest left on after reject is how many TCF tools wo
 - tcf: the TC string a TCF consent tool keeps (the euconsent-v2 cookie) and passes to ad tech (gdpr_consent= in
   URLs) lists the purposes with consent and those claimed under legitimate interest (IAB TCF v2).
 - consent_records: the consent tool's own record, in cookieconsent's cc_cookie, OneTrust's OptanonConsent,
-  Cookiebot's CookieConsent, Complianz's cmplz_<category>, and CookieYes's cookieyes-consent and
-  cookielawinfo-checkbox-<category>, says which categories the visitor granted. Required categories, which no
-  one can refuse, never count.
+  Cookiebot's CookieConsent, Complianz's cmplz_<category>, CookieYes's cookieyes-consent and
+  cookielawinfo-checkbox-<category>, Shoptet's CookiesConsent and Cookie-Script's CookieScriptConsent, says
+  which categories the visitor granted. Required categories, which no one can refuse, never count.
 
 Visits are keyed by site, choice and phase, as in analysis.py. Requests also have the "clicking" phase, so what
 is read from them can have it too.
@@ -19,7 +19,7 @@ import base64
 import json
 import re
 from datetime import UTC, datetime
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from urllib.parse import parse_qs, unquote, unquote_plus
 
 import pandas as pd
@@ -92,17 +92,29 @@ def tcf(cookies: pd.DataFrame, requests: pd.DataFrame) -> pd.DataFrame:
     return per_string.groupby(VISIT, as_index=False)[["consent", "interest"]].any()
 
 
+def json_value(text: Any) -> Any:
+    """text read as JSON, or None if it isn't a string of JSON."""
+    try:
+        return json.loads(text)
+    except TypeError, ValueError:
+        return None
+
+
 def record_categories(name: str, value: str) -> dict[str, bool] | None:
     """Each category a consent tool's record cookie names, with whether it is granted; None if the cookie isn't
     a record read here or can't be read."""
     text = unquote(value)
+    stored = json_value(text) if name in ("cc_cookie", "CookiesConsent", "CookieScriptConsent") else None
+    found = stored if isinstance(stored, dict) else {}
     if name == "cc_cookie":  # the granted ones: {"categories": [...], …}, before version 3 {"level": [...], …}
-        try:
-            stored = json.loads(text)
-        except ValueError:
-            return None
         stored = stored.get("categories", stored.get("level")) if isinstance(stored, dict) else stored
         return dict.fromkeys(map(str, stored), True) if isinstance(stored, list) else None
+    if name == "CookiesConsent" and isinstance(consent := found.get("consent"), str):  # Shoptet's: {"consent": "…"}
+        return dict.fromkeys([category for category in consent.split(",") if category not in ("", "none")], True)
+    if name == "CookieScriptConsent" and "action" in found:  # {"action": "reject", "categories": "[]", …}
+        categories = found.get("categories", [])  # a list, or a list as JSON; no action yet: no choice made
+        categories = categories if isinstance(categories, list) else json_value(categories)
+        return dict.fromkeys(map(str, categories), True) if isinstance(categories, list) else None
     if name == "OptanonConsent":  # …&groups=C0001:1,C0002:0&…
         groups = parse_qs(value).get("groups", [""])[0]
         return {group: on == "1" for group, _, on in (item.partition(":") for item in groups.split(",") if item)}

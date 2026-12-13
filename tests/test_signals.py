@@ -134,6 +134,21 @@ def test_reads_what_consent_tools_recorded():
         ("cookieyes-consent", "consentid:Q2x,consent:no,action:yes,necessary:yes,functional:no,analytics:no", []),
         ("cookieyes-consent", "consent:yes,action:yes,necessary:yes,analytics:yes,other:no", ["analytics"]),
         ("cookieyes-consent", "consentid:Q2x,consent:no,action:", None),
+        (
+            "CookiesConsent",
+            quote('{"consent":"analytics,personalisation,marketing","cookieId":"x1"}'),
+            ["analytics", "marketing", "personalisation"],
+        ),
+        ("CookiesConsent", '{"consent":"none","cookieId":"x1"}', []),  # Shoptet after reject
+        ("CookiesConsent", '{"PersonalizationStorage":0,"AnalyticsStorage":1}', None),  # another tool's
+        ("CookieScriptConsent", '{"action":"reject","consenttime":1,"categories":"[]"}', []),
+        ("CookieScriptConsent", '{"action":"reject","categories":["strict"]}', []),  # strict is required
+        (
+            "CookieScriptConsent",
+            '{"action":"accept","categories":"[\\"performance\\",\\"targeting\\"]"}',
+            ["performance", "targeting"],
+        ),
+        ("CookieScriptConsent", '{"googleconsentmap":{"ad_storage":"targeting"},"bannershown":1}', None),  # no choice
         ("_ga", "GA1.1.1758716732.1796842067", None),
     ]
     for name, value, expected in cases:
