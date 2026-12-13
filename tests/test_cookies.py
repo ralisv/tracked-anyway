@@ -3,7 +3,7 @@ import json
 import pandas as pd
 import pytest
 
-from tracked_anyway.cookies import COOKIES_JSON, different_ids, json_purposes, label, purposes
+from tracked_anyway.cookies import COOKIES_JSON, different_ids, json_entries, json_purposes, label, purposes
 
 START = "2026-12-09T20:00:00+00:00"
 AFTER = "2026-12-09T20:01:00+00:00"
@@ -217,6 +217,7 @@ def test_reads_cookies_json(tmp_path):
     ]
     cookies = pd.DataFrame(rows, columns=["name", "domain", "purpose"])
     assert json_purposes(cookies, path).fillna("?").tolist() == cookies["purpose"].tolist()
+    assert json_entries(cookies, path)[0] == {"name": "uid", "domain": "criteo.com", "purpose": "Marketing"}
 
 
 def test_every_listed_cookie_has_a_source():

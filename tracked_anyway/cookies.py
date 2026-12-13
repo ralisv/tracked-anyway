@@ -114,10 +114,10 @@ def is_id(cookies: pd.DataFrame, visits: pd.DataFrame) -> pd.Series:
     return (candidate & ~shared & verdict).astype(bool)
 
 
-def json_purposes(cookies: pd.DataFrame, path: Path = COOKIES_JSON) -> pd.Series:
-    """What cookies.json says each cookie is for, or missing if it doesn't list it. A name ending in * is
-    a prefix; an entry with a domain covers only that domain and its subdomains. The most specific entry
-    decides: one with a domain first, then an exact name, then the longest prefix."""
+def json_entries(cookies: pd.DataFrame, path: Path = COOKIES_JSON) -> pd.Series:
+    """Each cookie's entry in cookies.json (its purpose, vendor and source), or missing if it doesn't list
+    it. A name ending in * is a prefix; an entry with a domain covers only that domain and its subdomains.
+    The most specific entry decides: one with a domain first, then an exact name, then the longest prefix."""
     entries = sorted(
         json.loads(path.read_text())["cookies"],
         key=lambda entry: (not entry.get("domain"), entry["name"].endswith("*"), -len(entry["name"])),
@@ -136,10 +136,15 @@ def json_purposes(cookies: pd.DataFrame, path: Path = COOKIES_JSON) -> pd.Series
 
     domains = cookies["domain"].str.lstrip(".")
     found = [
-        next((entry["purpose"] for entry in entries_for(name) if within(domain, entry.get("domain"))), None)
+        next((entry for entry in entries_for(name) if within(domain, entry.get("domain"))), None)
         for name, domain in zip(cookies["name"], domains, strict=True)
     ]
     return pd.Series(found, index=cookies.index, dtype=object)
+
+
+def json_purposes(cookies: pd.DataFrame, path: Path = COOKIES_JSON) -> pd.Series:
+    """What cookies.json says each cookie is for, or missing if it doesn't list it (see json_entries)."""
+    return json_entries(cookies, path).str.get("purpose")
 
 
 def download_db(path: Path = COOKIE_DB) -> Path:
