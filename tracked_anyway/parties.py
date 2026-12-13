@@ -28,6 +28,8 @@ TDS = ROOT / "data" / f"tds-{COMMIT[:7]}.json"
 CZECH = Path(__file__).with_name("parties.json")
 SUFFIXES = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None, include_psl_private_domains=True)
 TYPES = {"xhr": "xmlhttprequest", "fetch": "xmlhttprequest"}  # resource types as the list names them
+# A call to Meta's Conversions API gateway, on any host: https://connect.facebook.net/signals/plugins/openbridge3.js
+GATEWAY = re.compile(r"/events(\?cee=|/[0-9a-f]{64})")  # or /events/<SHA-256 of the site's domain>
 Lists = dict[str, dict[str, Any]]
 pattern = functools.cache(re.compile)
 
@@ -85,11 +87,15 @@ def blocked(url: str, site: str, kind: str, entry: dict[str, Any]) -> bool:
 
 
 def label(requests: pd.DataFrame, visits: pd.DataFrame, lists: Lists) -> pd.DataFrame:
-    """requests with each one's domain and owner, whether it is third-party (its owner is neither
-    the site's nor that of a page the site moved to), whether it is a tracker request, and the
-    tracker's categories (empty if it isn't one)."""
+    """requests with each one's domain and owner (Facebook for a call to Meta's gateway), whether
+    it is third-party (its owner is neither the site's nor that of a page the site moved to), whether
+    it is a tracker request, and the tracker's categories (empty if it isn't one)."""
     hosts = [urlsplit(url).hostname or "" for url in requests["url"]]
-    owners = {host: owner(host, lists) for host in set(hosts)}
+    by_host = {host: owner(host, lists) for host in set(hosts)}
+    facebook = owner("facebook.com", lists)
+    owners = [
+        facebook if GATEWAY.search(url) else by_host[host] for host, url in zip(hosts, requests["url"], strict=True)
+    ]
     entries = {host: find(host, lists["trackers"]) for host in set(hosts)}
     moved = visits.dropna(subset="final_url").groupby("site")["final_url"].agg(list).to_dict()
     first = {
@@ -102,9 +108,10 @@ def label(requests: pd.DataFrame, visits: pd.DataFrame, lists: Lists) -> pd.Data
     ]
     return requests.assign(
         domain=[domain(host) for host in hosts],
-        owner=[owners[host] for host in hosts],
+        owner=owners,
         third_party=[
-            bool(host) and owners[host] not in first[site] for host, site in zip(hosts, requests["site"], strict=True)
+            bool(host) and who not in first[site]
+            for host, who, site in zip(hosts, owners, requests["site"], strict=True)
         ],
         tracker=trackers,
         categories=[entries[host]["categories"] if t else [] for host, t in zip(hosts, trackers, strict=True)],

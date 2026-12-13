@@ -81,6 +81,22 @@ def test_counts_heurekas_conversions_but_not_its_review_badge(lists):
     assert label(requests, visits, lists)["tracker"].tolist() == [True] * 3 + [False] * 3
 
 
+def test_gives_metas_gateway_to_facebook(lists):
+    urls = [
+        "https://capig.shop.cz/events?cee=no",  # on the site's own subdomain
+        "https://gw.eu-central-1.on.aws/events?cee=yes",  # on a rented server
+        f"https://capig.stape.pro/events/{'0f' * 32}",  # with the site's domain hashed
+        "https://shop.cz/events?page=2",  # the site's own events…
+        "https://shop.cz/events/2026",  # …and those of a year
+    ]
+    requests = pd.DataFrame({"site": "shop.cz", "url": urls, "type": "fetch"})
+    visits = pd.DataFrame({"site": ["shop.cz"], "final_url": [None]})
+    labelled = label(requests, visits, lists)
+    facebook = owner("facebook.com", lists)
+    assert labelled["owner"].tolist() == [facebook] * 3 + ["shop.cz"] * 2
+    assert labelled["third_party"].tolist() == [True] * 3 + [False] * 2
+
+
 def test_every_listed_party_has_a_source():
     czech = json.loads(CZECH.read_text())
     for domains in czech["owners"].values():
