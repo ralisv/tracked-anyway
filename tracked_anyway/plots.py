@@ -1,5 +1,5 @@
-"""Charts for the notebooks, in one quiet style: bars with the first row on top, a light grid, and fixed
-colors for the states and choices."""
+"""Charts for the notebooks, in one quiet style: bars or dots with the first row on top, a light grid, and
+fixed colors for the states and choices."""
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -57,4 +57,21 @@ def bars(
         flip = not vertical and not stacked
         legend = (handles[::-1], names[::-1]) if flip else (handles, names)
         ax.legend(*legend, loc="upper left", bbox_to_anchor=(1, 1))  # beside the plot, never over a bar
+    return ax
+
+
+def dots(frame: pd.DataFrame, colors: dict[str, str], label: str, title: str = "", ax: Axes | None = None) -> Axes:
+    """A row of dots per row of frame, the first on top: a dot per column, colored by colors[column] and named in
+    a legend, on a light line from the smallest value to the largest. The values are shares, shown from 0 to
+    100%; a missing value gets no dot. label names the axis of the values."""
+    if ax is None:
+        ax = plt.subplots(figsize=(7, 1 + 0.32 * len(frame)))[1]
+    rows = range(len(frame))
+    ax.hlines(rows, frame.min(axis=1), frame.max(axis=1), color=GRAY, zorder=1)
+    for column in frame.columns:
+        ax.scatter(frame[column], rows, color=colors[column], label=column, zorder=2)
+    ax.set(yticks=rows, yticklabels=frame.index, xlim=(0, 1), ylim=(len(frame) - 0.5, -0.5), xlabel=label, title=title)
+    ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.grid(axis="y", visible=False)
+    ax.legend(loc="upper left", bbox_to_anchor=(1, 1))  # beside the plot, never over a dot
     return ax

@@ -3,7 +3,7 @@ branches count, and confidence intervals.
 
 A visit is one load of a site, keyed by site, choice and phase ("before" or "after"), as in the
 visits table. Each branch has two: before the choice and after it. A branch is usable if both its visits are ok,
-and clean if the choice was also clicked.
+and clean if the choice was also clicked. Sites with both branches usable and no dialog are the plain-reload control.
 """
 
 import numpy as np
@@ -51,6 +51,13 @@ def clean(branches: pd.DataFrame, visits: pd.DataFrame) -> pd.Series:
     """Whether each branch is clean, in the order of branches: usable, and the choice was clicked (result
     "done")."""
     return usable(branches, visits) & (branches["result"] == "done")
+
+
+def no_dialog(branches: pd.DataFrame, visits: pd.DataFrame) -> pd.Series:
+    """Whether each branch is in the plain-reload control, in the order of branches: both of its site's
+    branches are usable and found no dialog, so the second visit of each is a plain reload."""
+    without = usable(branches, visits) & (branches["result"] == "no dialog")
+    return without.groupby(branches["site"]).transform("sum") == 2
 
 
 def confidence_interval(

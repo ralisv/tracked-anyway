@@ -1,6 +1,15 @@
 import pandas as pd
 
-from tracked_anyway.analysis import clean, confidence_interval, outcome, per_visit, share, state, usable
+from tracked_anyway.analysis import (
+    clean,
+    confidence_interval,
+    no_dialog,
+    outcome,
+    per_visit,
+    share,
+    state,
+    usable,
+)
 
 VISITS = pd.DataFrame(
     {
@@ -66,6 +75,28 @@ def test_keeps_branches_with_both_visits_ok():
     ).assign(error=None, final_url="https://x.cz/")
     assert usable(branches, visits).to_dict() == {7: True, 6: True, 5: False, 4: True, 3: True, 2: False, 1: False}
     assert clean(branches, visits).tolist() == [True, False, False, True, True, False, False]
+
+
+def test_finds_both_branches_of_sites_without_a_dialog():
+    rows = [  # site, choice, result, status after the click
+        ("a.cz", "reject", "no dialog", 200),  # neither branch found one: a plain reload
+        ("a.cz", "accept", "no dialog", 200),
+        ("b.cz", "reject", "no dialog", 200),  # the accept branch found one
+        ("b.cz", "accept", "done", 200),
+        ("c.cz", "reject", "no dialog", 200),
+        ("c.cz", "accept", "no dialog", 403),  # blocked after
+        ("d.cz", "reject", "no dialog", 200),  # no accept branch
+    ]
+    branches = pd.DataFrame([row[:3] for row in rows], columns=["site", "choice", "result"])
+    visits = pd.DataFrame(
+        [
+            (s, c, phase, status if phase == "after" else 200)
+            for s, c, _, status in rows
+            for phase in ("before", "after")
+        ],
+        columns=["site", "choice", "phase", "status"],
+    ).assign(error=None, final_url="https://x.cz/")
+    assert no_dialog(branches, visits).tolist() == [True, True, False, False, False, False, False]
 
 
 def test_gives_confidence_intervals_for_a_share_and_a_difference():
