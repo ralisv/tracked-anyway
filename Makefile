@@ -1,8 +1,13 @@
-# Builds the tables from a crawl. The notebooks in notebooks/ read them; each says how to run it.
-#   make tables                    data/raw → data/tables
-#   make tables CRAWL=data/pilot   data/pilot/raw → data/pilot/tables
-CRAWL ?= data
+# Builds the tables from a crawl, then runs the notebooks on them into reports/ (gitignored).
+#   make tables                       data/final-crawl/raw → data/final-crawl/tables
+#   make notebooks                    notebooks/*.ipynb → reports/*.ipynb, on data/final-crawl
+#   make notebooks CRAWL=data/pilot   the same on another crawl
+CRAWL ?= data/final-crawl
 
-.PHONY: tables
+.PHONY: tables notebooks
 tables:
 	python -m tracked_anyway.extract --crawl $(CRAWL)
+
+notebooks:
+	mkdir -p reports
+	for notebook in notebooks/*.ipynb; do papermill $$notebook reports/$$(basename $$notebook) -p CRAWL $(CRAWL) || exit 1; done
