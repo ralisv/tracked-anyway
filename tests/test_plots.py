@@ -1,7 +1,8 @@
 import pandas as pd
+from matplotlib.collections import LineCollection
 from matplotlib.figure import Figure
 
-from tracked_anyway.plots import bars, dots
+from tracked_anyway.plots import bars, dots, intervals
 
 
 def test_draws_the_first_row_on_top():
@@ -26,3 +27,14 @@ def test_draws_a_dot_per_column_with_the_first_row_on_top():
     legend = ax.get_legend()
     assert legend is not None and [text.get_text() for text in legend.get_texts()] == ["before", "after"]
     assert ax.xaxis.get_major_formatter()(0.5, 0) == "50%"
+
+
+def test_draws_a_dot_on_its_interval_with_the_first_row_on_top_and_zero_in_view():
+    data = pd.DataFrame({"value": [2.0, 4.0], "low": [1.0, 3.5], "high": [3.5, 5.0]}, index=["x", "y"])
+    ax = intervals(data, "points", ax=Figure().subplots())
+    assert [label.get_text() for label in ax.get_yticklabels()] == ["x", "y"]
+    assert ax.get_ylim()[0] > ax.get_ylim()[1]  # the y axis runs downwards
+    (lines,) = ax.collections  # the errorbar's lines, one per row
+    assert isinstance(lines, LineCollection)
+    assert [segment[:, 0].tolist() for segment in lines.get_segments()] == [[1.0, 3.5], [3.5, 5.0]]
+    assert ax.get_xlim()[0] <= 0  # 0 is in view

@@ -1,4 +1,4 @@
-"""Charts for the notebooks, in one quiet style: bars or dots with the first row on top, a light grid, and
+"""Charts for the notebooks, in one quiet style: bars, dots or intervals with the first row on top, a light grid, and
 fixed colors for the states and choices."""
 
 import matplotlib.pyplot as plt
@@ -74,4 +74,18 @@ def dots(frame: pd.DataFrame, colors: dict[str, str], label: str, title: str = "
     ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
     ax.grid(axis="y", visible=False)
     ax.legend(loc="upper left", bbox_to_anchor=(1, 1))  # beside the plot, never over a dot
+    return ax
+
+
+def intervals(frame: pd.DataFrame, label: str, title: str = "", ax: Axes | None = None) -> Axes:
+    """A dot per row of frame at its value, on a line from its low to its high (such as a confidence interval),
+    the first row on top, beside a line at 0. frame has the columns value, low and high; label names their axis."""
+    if ax is None:
+        ax = plt.subplots(figsize=(7, 1 + 0.32 * len(frame)))[1]
+    rows = range(len(frame))
+    errors = [frame["value"] - frame["low"], frame["high"] - frame["value"]]
+    ax.errorbar(frame["value"], rows, xerr=errors, fmt="o", color=BLUE, capsize=3)
+    ax.axvline(0, color=GRAY, zorder=1)
+    ax.set(yticks=rows, yticklabels=frame.index, ylim=(len(frame) - 0.5, -0.5), xlabel=label, title=title)
+    ax.grid(axis="y", visible=False)
     return ax

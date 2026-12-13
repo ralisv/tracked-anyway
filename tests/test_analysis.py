@@ -1,8 +1,10 @@
 import pandas as pd
 
 from tracked_anyway.analysis import (
+    before_after,
     clean,
     confidence_interval,
+    difference,
     no_dialog,
     outcome,
     per_visit,
@@ -99,6 +101,20 @@ def test_finds_both_branches_of_sites_without_a_dialog():
     assert no_dialog(branches, visits).tolist() == [True, True, False, False, False, False, False]
 
 
+def test_puts_each_branch_before_and_after_side_by_side():
+    visits = pd.DataFrame(
+        {
+            "site": ["a.cz", "a.cz", "b.cz", "b.cz", "b.cz", "b.cz"],
+            "choice": ["reject", "reject", "reject", "reject", "accept", "accept"],
+            "phase": ["after", "before", "before", "after", "before", "after"],
+            "used": [True, False, True, True, False, True],
+        }
+    )
+    wide = before_after(visits, "used")
+    assert wide.columns.tolist() == ["before", "after"] and wide.index.tolist() == ["a.cz", "b.cz", "b.cz"]
+    assert wide.values.tolist() == [[False, True], [False, True], [True, True]]  # b.cz: accept, then reject
+
+
 def test_gives_confidence_intervals_for_a_share_and_a_difference():
     values = pd.Series([1, 0, 1, 1, 0, 1, 0, 1, 1, 1] * 20)
     low, high = confidence_interval(values)
@@ -114,3 +130,8 @@ def test_gives_confidence_intervals_for_a_share_and_a_difference():
 
 def test_writes_a_share_with_its_base_and_interval():
     assert share(pd.Series([True, False, False, False] * 300)) == "300 of 1,200 (25.0%, CI 22.5%–27.5%)"
+
+
+def test_writes_a_difference_in_points_with_its_interval():
+    changes = pd.Series([1, 0, -1, 0] * 50)  # each branch: 1 if it started, -1 if it stopped
+    assert difference(changes, pd.Series([0, 0, 0, 1] * 50)) == "-25.0 points (CI -37.5 to -13.5)"

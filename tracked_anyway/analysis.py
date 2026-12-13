@@ -1,5 +1,5 @@
 """Helpers for the analysis notebooks: how each visit went, its state, how many things it had, which
-branches count, and confidence intervals.
+branches count, how to pair visits, and confidence intervals.
 
 A visit is one load of a site, keyed by site, choice and phase ("before" or "after"), as in the
 visits table. Each branch has two: before the choice and after it. A branch is usable if both its visits are ok,
@@ -60,6 +60,13 @@ def no_dialog(branches: pd.DataFrame, visits: pd.DataFrame) -> pd.Series:
     return without.groupby(branches["site"]).transform("sum") == 2
 
 
+def before_after(visits: pd.DataFrame, column: str) -> pd.DataFrame:
+    """One row per branch of visits, indexed by site, with column's value in the visit before the choice (column
+    before) and in the one after it (column after)."""
+    wide = visits.pivot(index=["site", "choice"], columns="phase", values=column)
+    return wide.reset_index("choice", drop=True).reindex(columns=["before", "after"])
+
+
 def confidence_interval(
     values: pd.Series, control: pd.Series | None = None, n: int = 2000, seed: int = 0
 ) -> tuple[float, float]:
@@ -84,3 +91,10 @@ def share(values: pd.Series) -> str:
     """The share of true values as "k of n (p%, CI low–high%)", with the CI of confidence_interval."""
     low, high = confidence_interval(values)
     return f"{values.sum():,} of {len(values):,} ({values.mean():.1%}, CI {low:.1%}–{high:.1%})"
+
+
+def difference(values: pd.Series, control: pd.Series) -> str:
+    """The mean of values minus that of control in percentage points, with the CI of confidence_interval, as
+    "+1.6 points (CI +0.1 to +3.0)"."""
+    low, high = confidence_interval(values, control)
+    return f"{100 * (values.mean() - control.mean()):+.1f} points (CI {100 * low:+.1f} to {100 * high:+.1f})"
