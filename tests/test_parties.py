@@ -67,6 +67,20 @@ def test_labels_third_parties_and_tracker_requests(lists):
     assert labelled["categories"][2] == ["Advertising"] and labelled["categories"][9] == ["Audience Measurement"]
 
 
+def test_counts_heurekas_conversions_but_not_its_review_badge(lists):
+    urls = [
+        "https://www.heureka.cz/ocm/sdk.js?version=2&page=thank_you",  # conversion script
+        "https://www.heureka.cz/direct/dotaznik/objednavka.php?id=1&email=a@b.cz",  # order call
+        "https://im9.cz/js/ext/1-roi-async.js",  # older conversion script
+        "https://ssl.heureka.cz/direct/i/gjs.php?n=wdgt&sak=1",  # review badge
+        "https://cz.im9.cz/direct/i/widget.php?key=1",  # its widget
+        "https://im9.cz/cb/1-11.png",  # its image
+    ]
+    requests = pd.DataFrame({"site": "shop.cz", "url": urls, "type": "script"})
+    visits = pd.DataFrame({"site": ["shop.cz"], "final_url": [None]})
+    assert label(requests, visits, lists)["tracker"].tolist() == [True] * 3 + [False] * 3
+
+
 def test_every_listed_party_has_a_source():
     czech = json.loads(CZECH.read_text())
     for domains in czech["owners"].values():

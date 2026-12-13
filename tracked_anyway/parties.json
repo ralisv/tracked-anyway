@@ -133,6 +133,8 @@
     },
     "im9.cz": {
       "categories": ["Action Pixels", "Advertising"],
+      "default": "ignore",
+      "rules": [{ "rule": "im9\\.cz/js/ext/" }],
       "source": "https://im9.cz/iR/adminImages/mk-napoveda-cz-2020.pdf"
     },
     "affiliate.heureka.cz": {
@@ -143,7 +145,7 @@
       "categories": ["Action Pixels", "Advertising"],
       "default": "ignore",
       "rules": [
-        { "rule": "heureka\\.cz/direct/" },
+        { "rule": "heureka\\.cz/direct/dotaznik/" },
         { "rule": "heureka\\.cz/ocm/", "source": "https://sluzby.heureka.cz/napoveda/mereni-konverzi/" }
       ],
       "source": "https://sluzby.heureka.cz/napoveda/overeno-jak-aktivovat/"
