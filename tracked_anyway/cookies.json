@@ -226,6 +226,7 @@
     {"name": "SEUNCY", "domain": "semasio.net", "purpose": "Marketing", "vendor": "Semasio GmbH", "source": "https://semasio-tcf-storage.s3.eu-west-1.amazonaws.com/deviceStorage.json"},
     {"name": "sib_cuid", "purpose": "Marketing", "vendor": "Brevo (formerly Sendinblue)", "source": "https://developers.brevo.com/docs/identify-users-js"},
     {"name": "sid", "domain": "seznam.cz", "purpose": "Marketing", "vendor": "Seznam.cz, a.s.", "source": "https://o-seznam.cz/pravni-informace/personalizace/cookies/"},
+    {"name": "sid", "purpose": "Marketing", "vendor": "Seznam.cz, a.s. (Sklik's first-party copy of its sid)", "source": "https://blog.seznam.cz/2024/08/sklik-podporuje-1st-party-cookies-pro-lepsi-vysledky-kampani/"},
     {"name": "sk_uuid", "purpose": "Analytics", "vendor": "Dating-site network's own platform (chcisexrande.cz impressum names InterMaxGroup AG)", "source": "https://www.chcisexrande.cz/js/lp/skrestapi.min.js"},
     {"name": "SL_C_23361dd035530_SID", "purpose": "Analytics", "vendor": "Smartlook (session recording)", "source": "https://help.smartlook.com/docs/cookies-smartlook"},
     {"name": "smuuid", "purpose": "Marketing", "vendor": "SALESmanago (now Manago AI)", "source": "https://support.manago.ai/contact-monitoring-principles-of-operation-and-scope-of-collected-data"},
