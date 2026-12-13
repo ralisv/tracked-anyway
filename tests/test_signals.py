@@ -1,8 +1,9 @@
+import json
 from urllib.parse import quote
 
 import pandas as pd
 
-from tracked_anyway.signals import consent_mode, decode_tc_string, tcf
+from tracked_anyway.signals import consent_mode, consent_records, decode_tc_string, granted_categories, tcf
 
 BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
@@ -96,11 +97,92 @@ def test_finds_tc_strings_of_each_visit():
     ]
 
 
+def test_reads_what_consent_tools_recorded():
+    def cc(categories, key="categories"):
+        return quote(json.dumps({key: categories, "revision": 0, "data": None}))
+
+    cases = [  # name, value, the optional categories granted (None: not a record read here)
+        ("cc_cookie", cc(["necessary"]), []),
+        ("cc_cookie", cc(["necessary", "analytics"], key="level"), ["analytics"]),  # before version 3
+        ("cc_cookie", quote('["necessary","analytics"]'), ["analytics"]),
+        ("cc_cookie", cc([]), []),
+        ("cc_cookie", "not json", None),
+        ("cc_cookie", cc("necessary"), None),
+        ("cc_cookie", "", None),
+        ("cc_cookie", "null", None),
+        ("OptanonConsent", "isGpcEnabled=0&groups=C0001%3A1%2CC0002%3A0%2CC0004%3A0&geolocation=CZ", []),
+        ("OptanonConsent", "groups=C0003%3A1%2CC0001%3A1%2CC0002%3A0", ["C0003"]),
+        ("OptanonConsent", "groups=1%3A1%2C2%3A1%2C4%3A0", ["2"]),  # older group names
+        ("OptanonConsent", "groups=SEU01%3A1%2CSEU02%3A0", None),  # which group is required?
+        ("OptanonConsent", "isGpcEnabled=0&version=6", None),
+        (
+            "CookieConsent",
+            quote("{stamp:'x1',necessary:true,preferences:false,statistics:true,marketing:false}"),
+            ["statistics"],
+        ),
+        ("CookieConsent", '{"necessary":true,"preferences":false,"statistics":false,"marketing":false}', []),
+        ("CookieConsent", "-2", None),
+        ("CookieConsent", "1,0,0,0", None),
+        ("cmplz_statistics", "allow", ["statistics"]),
+        ("cmplz_marketing", "deny", []),
+        ("cmplz_functional", "allow", None),  # always on, says nothing about the choice
+        ("cmplz_banner-status", "dismissed", None),
+        ("cookielawinfo-checkbox-analytics", "no", []),
+        ("cookielawinfo-checkbox-advertisement", "yes", ["advertisement"]),
+        ("cookielawinfo-checkbox-functional", "yes", ["functional"]),  # optional in CookieYes
+        ("cookielawinfo-checkbox-non-necessary", "yes", ["non-necessary"]),
+        ("cookieyes-consent", "consentid:Q2x,consent:no,action:yes,necessary:yes,functional:no,analytics:no", []),
+        ("cookieyes-consent", "consent:yes,action:yes,necessary:yes,analytics:yes,other:no", ["analytics"]),
+        ("cookieyes-consent", "consentid:Q2x,consent:no,action:", None),
+        ("_ga", "GA1.1.1758716732.1796842067", None),
+    ]
+    for name, value, expected in cases:
+        assert granted_categories(name, value) == expected, (name, value)
+
+
+def test_never_counts_required_categories():
+    named = ["necessary", "basics", "required", "essential", "strictly-necessary", "necessary-basic", "cc_technical"]
+    named += ["technical_storage", "necessary_files", "functional", "functionality"]  # cc_cookie values after reject
+    for category in named:
+        assert granted_categories("cc_cookie", quote(json.dumps({"categories": [category]}))) == [], category
+    assert granted_categories("cc_cookie", quote('{"categories":["functional","analytics"]}')) == ["analytics"]
+    assert granted_categories("cc_cookie", quote('{"categories":["necessary","functionality"]}')) == ["functionality"]
+    cookiebot = '{"IsEssential":true,"IsAnalytics":false,"IsMarketing":true}'
+    assert granted_categories("CookieConsent", cookiebot) == ["IsMarketing"]
+    for name in ["necessary", "nezbytne", "nezbytna-cookies", "technicke"]:
+        assert granted_categories(f"cookielawinfo-checkbox-{name}", "yes") == [], name
+
+
+def test_sums_up_records_per_visit():
+    cookies = table(
+        [
+            ("a.cz", "reject", "after", "cmplz_statistics", "allow"),
+            ("a.cz", "reject", "after", "cmplz_marketing", "deny"),
+            ("a.cz", "reject", "after", "cmplz_banner-status", "dismissed"),
+            ("a.cz", "accept", "after", "cmplz_statistics", "allow"),
+            ("a.cz", "accept", "after", "cmplz_marketing", "allow"),
+            ("b.cz", "reject", "after", "cc_cookie", quote('{"categories":["necessary"]}')),
+            ("b.cz", "reject", "after", "cc_cookie", None),
+            ("b.cz", "reject", "before", "_ga", "GA1.1.1758716732.1796842067"),
+            ("c.cz", "reject", "before", "cookielawinfo-checkbox-necessary", "yes"),
+            ("c.cz", "reject", "before", "cookielawinfo-checkbox-analytics", "yes"),  # on before any choice
+        ],
+        ["name", "value"],
+    )
+    assert consent_records(cookies).values.tolist() == [
+        ["a.cz", "accept", "after", True],
+        ["a.cz", "reject", "after", True],
+        ["b.cz", "reject", "after", False],
+        ["c.cz", "reject", "before", True],
+    ]
+
+
 def test_handles_tables_without_signs():
     requests = table([("a.cz", "reject", "after", "https://a.cz/")], ["url"])
     cookies = table([("a.cz", "reject", "after", "_ga", "GA1.1.1758716732.1796842067")], ["name", "value"])
     for found, columns in [
         (consent_mode(requests), ["gcs", "granted"]),
         (tcf(cookies, requests), ["consent", "interest"]),
+        (consent_records(cookies), ["granted"]),
     ]:
         assert found.empty and list(found.columns) == ["site", "choice", "phase", *columns]

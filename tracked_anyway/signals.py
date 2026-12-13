@@ -1,21 +1,26 @@
-"""Consent signals of each visit: what the browser told Google and ad tech about consent, to set against the
-choice made. A signal already there before the click says little about the click, and legitimate interest left
-on after reject is how many TCF tools work, not a refusal overridden.
+"""Consent signals of each visit: what the browser told Google and ad tech about consent, and what the consent
+tool itself saved, to set against the choice made. A signal already there before the click says little about
+the click, and legitimate interest left on after reject is how many TCF tools work, not a refusal overridden.
 
 - consent_mode: Google's tags send gcs=G1<ad_storage><analytics_storage> with each hit, 1 for granted, 0 for
   denied and - for not set, so G111 tells Google both were granted and G100 neither.
 - tcf: the TC string a TCF consent tool keeps (the euconsent-v2 cookie) and passes to ad tech (gdpr_consent= in
   URLs) lists the purposes with consent and those claimed under legitimate interest (IAB TCF v2).
+- consent_records: the consent tool's own record, in cookieconsent's cc_cookie, OneTrust's OptanonConsent,
+  Cookiebot's CookieConsent, Complianz's cmplz_<category>, and CookieYes's cookieyes-consent and
+  cookielawinfo-checkbox-<category>, says which categories the visitor granted. Required categories, which no
+  one can refuse, never count.
 
 Visits are keyed by site, choice and phase, as in analysis.py. Requests also have the "clicking" phase, so what
 is read from them can have it too.
 """
 
 import base64
+import json
 import re
 from datetime import UTC, datetime
 from typing import NamedTuple
-from urllib.parse import unquote_plus
+from urllib.parse import parse_qs, unquote, unquote_plus
 
 import pandas as pd
 
@@ -26,6 +31,10 @@ TC_YEARS = range(2019, 2031)  # when a TC string can have been made; other base6
 # where the fields of a TC string's core segment are, in bits (IAB TCF v2)
 TC_VERSION, TC_CREATED = slice(0, 6), slice(6, 42)
 TC_CONSENTS, TC_INTERESTS = slice(152, 176), slice(176, 200)
+# names tools give the categories one can't refuse; "non-necessary" is CookieYes's optional one
+REQUIRED_CATEGORY = re.compile(
+    r"(?<!non.)necess|essential|required|strict|basic|techni|nezbytn|nutn|^(C0001|1)$", re.IGNORECASE
+)
 
 
 class TCString(NamedTuple):
@@ -81,3 +90,52 @@ def tcf(cookies: pd.DataFrame, requests: pd.DataFrame) -> pd.DataFrame:
         consent=[bool(tc.consents) for tc in tcs], interest=[bool(tc.interests) for tc in tcs]
     )
     return per_string.groupby(VISIT, as_index=False)[["consent", "interest"]].any()
+
+
+def record_categories(name: str, value: str) -> dict[str, bool] | None:
+    """Each category a consent tool's record cookie names, with whether it is granted; None if the cookie isn't
+    a record read here or can't be read."""
+    text = unquote(value)
+    if name == "cc_cookie":  # the granted ones: {"categories": [...], …}, before version 3 {"level": [...], …}
+        try:
+            stored = json.loads(text)
+        except ValueError:
+            return None
+        stored = stored.get("categories", stored.get("level")) if isinstance(stored, dict) else stored
+        return dict.fromkeys(map(str, stored), True) if isinstance(stored, list) else None
+    if name == "OptanonConsent":  # …&groups=C0001:1,C0002:0&…
+        groups = parse_qs(value).get("groups", [""])[0]
+        return {group: on == "1" for group, _, on in (item.partition(":") for item in groups.split(",") if item)}
+    if name in ("CookieConsent", "cookieyes-consent"):  # {stamp:'…',necessary:true,…}; consentid:…,consent:no,…
+        pairs = re.findall(r"(\w+)\"?:(true|false|yes|no)\b", text)
+        # CookieYes's consent and action say whether the visitor chose, not what
+        return {key: on in ("true", "yes") for key, on in pairs if key not in ("consent", "action")}
+    if match := re.fullmatch(r"cmplz_(preferences|statistics|marketing)|cookielawinfo-checkbox-(.+)", name):
+        return {match[1] or match[2]: text in ("allow", "yes")}
+    return None
+
+
+def granted_categories(name: str, value: str) -> list[str] | None:
+    """The optional categories a consent tool's record cookie says were granted (sorted; empty if none), or None
+    if it isn't a record read here. Required categories go by REQUIRED_CATEGORY, or, in a cc_cookie that has none
+    of those names, by "function" (some sites call theirs "functional"). OneTrust, Cookiebot and CookieYes always
+    store their required category, so a value without one is not read."""
+    categories = record_categories(name, value)
+    if categories is None:
+        return None
+    required = {category for category in categories if REQUIRED_CATEGORY.search(category)}
+    if name == "cc_cookie" and not required:
+        required = {category for category in categories if "function" in category.lower()}
+    if name in ("OptanonConsent", "CookieConsent", "cookieyes-consent") and not required:
+        return None
+    return sorted(category for category, on in categories.items() if on and category not in required)
+
+
+def consent_records(cookies: pd.DataFrame) -> pd.DataFrame:
+    """One row per visit whose cookies hold a consent tool's record that can be read: whether one granted an
+    optional category (`granted`). A cookie without a value is not read."""
+    kept = cookies.dropna(subset="value")
+    categories = pd.Series(list(map(granted_categories, kept["name"], kept["value"])), kept.index)
+    categories = categories.dropna()  # None if not a record read here
+    records = kept.loc[categories.index, VISIT].assign(granted=categories.map(bool))
+    return records.groupby(VISIT, as_index=False)[["granted"]].any()
