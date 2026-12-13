@@ -16,7 +16,8 @@ got can't tell them apart, so it is never an ID.
 What a cookie is for comes from cookies.json (common names, each with its source), else the Open
 Cookie Database (github.com/jkwakman/Open-Cookie-Database, Apache-2.0, pinned to a commit and
 downloaded into data/ on first use), else DuckDuckGo's categories for its domain. A tracking cookie is
-an ID cookie that isn't for consent or security. Run this to see the commonest ID cookies cookies.json
+an ID cookie that isn't for consent or security. Its owner, and whether it is third-party, are those of
+a request to its domain (see parties.label). Run this to see the commonest ID cookies cookies.json
 doesn't list, to extend it:
 
 python -m tracked_anyway.cookies --crawl data/final-crawl
@@ -192,11 +193,20 @@ def label(
     cookies_json: Path = COOKIES_JSON,
     cookie_db: Path | None = None,
 ) -> pd.DataFrame:
-    """cookies with `id` (see is_id), `purpose` (see purposes) and `tracking` (an ID cookie that isn't
-    for consent or security). visits needs site, choice, phase and start; lists is parties.load()."""
+    """cookies with `id` (see is_id), `purpose` (see purposes), `tracking` (an ID cookie that isn't for
+    consent or security), and the `owner` and `third_party` of a request to the cookie's domain (see
+    parties.label). visits needs site, choice, phase, start and final_url; lists is parties.load()."""
     ids = is_id(cookies, visits)
     purpose = purposes(cookies, lists, cookies_json, cookie_db)
-    return cookies.assign(id=ids, purpose=purpose, tracking=ids & ~purpose.isin(HARMLESS))
+    requests = cookies[["site"]].assign(url="https://" + cookies["domain"].str.lstrip("."), type="")
+    party = parties.label(requests, visits, lists)
+    return cookies.assign(
+        id=ids,
+        purpose=purpose,
+        tracking=ids & ~purpose.isin(HARMLESS),
+        owner=party["owner"],
+        third_party=party["third_party"],
+    )
 
 
 def main() -> None:
@@ -205,7 +215,7 @@ def main() -> None:
     ap.add_argument("-n", type=int, default=40, help="how many names to show (default 40)")
     args = ap.parse_args()
     cookies = pd.read_parquet(args.crawl / "tables" / "cookies.parquet")
-    visits = pd.read_parquet(args.crawl / "tables" / "visits.parquet", columns=["site", "choice", "phase", "start"])
+    visits = pd.read_parquet(args.crawl / "tables" / "visits.parquet")
     labelled = label(cookies, visits, parties.load())
     unlisted = labelled.loc[labelled["id"] & json_purposes(labelled).isna()]
     unlisted = unlisted.assign(domain=unlisted["domain"].str.lstrip("."), purpose=unlisted["purpose"].fillna("?"))

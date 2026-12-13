@@ -14,14 +14,14 @@ COLUMNS = ["site", "choice", "phase", "domain", "name", "value", "expires"]
 
 
 def visits_of(*sites: str) -> pd.DataFrame:
-    """Each site's four visits: both branches, before and after the click."""
+    """Each site's four visits: both branches, before and after the click, all ending on the site."""
     rows = [
-        (site, choice, phase, AFTER if phase == "after" else START)
+        (site, choice, phase, AFTER if phase == "after" else START, f"https://www.{site}/")
         for site in sites
         for choice in ("reject", "accept")
         for phase in ("before", "after")
     ]
-    return pd.DataFrame(rows, columns=["site", "choice", "phase", "start"])
+    return pd.DataFrame(rows, columns=["site", "choice", "phase", "start", "final_url"])
 
 
 @pytest.fixture
@@ -158,6 +158,20 @@ def test_keeps_the_index(cookie_db, cookies_json):
         found = label(cookies.set_axis(index), visits_of("a.cz"), LISTS, cookies_json, cookie_db)
         assert list(found.index) == index
         pd.testing.assert_frame_equal(found.reset_index(drop=True), expected)
+
+
+def test_tells_third_party_cookies(cookie_db, cookies_json):
+    rows = [  # site, choice, phase, domain, name, value, expires
+        ("a.cz", "reject", "before", ".www.a.cz", "_ga", "GA1.1.1758716732.1796842067", YEAR),  # the site's own
+        ("a.cz", "reject", "before", ".tracker.cz", "uid", "8f2b1c9e7d6a5b4c", YEAR),
+        ("a.cz", "reject", "after", "a-moved.cz", "session", "j3k9ksns6sjscs3bj0c9fstvdq", -1),  # where it moved
+        ("b.cz", "accept", "after", "a-moved.cz", "uid", "1a9c3e5f7b2d4e6a", YEAR),  # but b.cz didn't move there
+    ]
+    visits = pd.concat([visits_of("a.cz").assign(final_url="https://a-moved.cz/"), visits_of("b.cz")])
+    lists = LISTS | {"owners": {"tracker.cz": "Tracker"}}
+    found = label(pd.DataFrame(rows, columns=COLUMNS), visits, lists, cookies_json, cookie_db)
+    assert found["owner"].tolist() == ["a.cz", "Tracker", "a-moved.cz", "a-moved.cz"]
+    assert found["third_party"].tolist() == [False, True, False, True]
 
 
 def test_tells_what_a_cookie_is_for(cookie_db, cookies_json):
