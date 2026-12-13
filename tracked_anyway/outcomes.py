@@ -8,6 +8,7 @@ the ID reaches a third party (as parties.label calls one) during that visit, in 
 
 The receiver is the owner of the cookie's domain (sent) or of the request's host (shared). uses() searches the
 whole crawl once; analysis.per_visit then tells which visits used an ID.
+site_type() sorts sites by when they use one.
 """
 
 import base64
@@ -17,7 +18,7 @@ from urllib.parse import unquote, urlsplit
 import pandas as pd
 
 from tracked_anyway import parties
-from tracked_anyway.analysis import VISIT
+from tracked_anyway.analysis import STATES, VISIT
 from tracked_anyway.cookies import DAY
 
 MIN_PIECE_LENGTH = 8  # as Englehardt & Narayanan (2016)
@@ -121,3 +122,18 @@ def uses(
     )
     columns = [*COOKIE, "channel", "receiver"]
     return found.loc[:, columns].drop_duplicates().sort_values(columns).reset_index(drop=True)
+
+
+def site_type(used: pd.DataFrame) -> pd.Series:
+    """Each site's type, from whether it used a tracking ID in each state (a row per site, a column per state of
+    analysis.STATES): "continued" (before and after reject), "started" (after reject, not before), "none after
+    either choice", and, among sites that use one after accept, "stopped" (before, not after reject) or "never"
+    (neither before nor after reject)."""
+    before, after_reject, after_accept = (used[state] for state in STATES)
+    return (
+        pd.Series("never", index=used.index)
+        .mask(before, "stopped")
+        .mask(~after_accept, "none after either choice")
+        .mask(after_reject, "started")
+        .mask(before & after_reject, "continued")
+    )

@@ -7,6 +7,7 @@ from tracked_anyway.analysis import (
     difference,
     no_dialog,
     outcome,
+    paired,
     per_visit,
     share,
     state,
@@ -113,6 +114,21 @@ def test_puts_each_branch_before_and_after_side_by_side():
     wide = before_after(visits, "used")
     assert wide.columns.tolist() == ["before", "after"] and wide.index.tolist() == ["a.cz", "b.cz", "b.cz"]
     assert wide.values.tolist() == [[False, True], [False, True], [True, True]]  # b.cz: accept, then reject
+
+
+def test_keeps_one_visit_per_state_of_sites_with_both_branches():
+    rows = [
+        (site, choice, phase)
+        for site, choices in [("a.cz", ["reject", "accept"]), ("b.cz", ["reject"]), ("c.cz", ["accept"])]
+        for choice in choices
+        for phase in ["before", "after"]
+    ]
+    visits = pd.DataFrame(rows, columns=["site", "choice", "phase"])
+    assert paired(visits).values.tolist() == [
+        ["a.cz", "reject", "before"],
+        ["a.cz", "reject", "after"],
+        ["a.cz", "accept", "after"],
+    ]
 
 
 def test_gives_confidence_intervals_for_a_share_and_a_difference():

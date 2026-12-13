@@ -1,9 +1,9 @@
 import pandas as pd
 
 from tracked_anyway import parties
-from tracked_anyway.analysis import VISIT
+from tracked_anyway.analysis import STATES, VISIT
 from tracked_anyway.cookies import DAY
-from tracked_anyway.outcomes import host_within, is_consent_string, is_near_time, uses
+from tracked_anyway.outcomes import host_within, is_consent_string, is_near_time, site_type, uses
 
 START = "2026-12-09T20:00:00+00:00"  # 1796846400 in Unix time
 LISTS = {
@@ -190,3 +190,26 @@ def test_handles_odd_values_hosts_and_bodies():
     ]
     empty = uses(cookies.iloc[:0], requests.iloc[:0], posts.iloc[:0], visits_of("a.cz"), LISTS)
     assert empty.empty and empty.columns.tolist() == found.columns.tolist()
+
+
+def test_sorts_sites_by_when_they_use_an_id():
+    used = pd.DataFrame.from_dict(
+        {  # site: used before, after reject, after accept
+            "continued.cz": [True, True, True],
+            "started.cz": [False, True, True],
+            "stopped.cz": [True, False, True],
+            "never.cz": [False, False, True],
+            "none.cz": [True, False, False],
+            "odd.cz": [False, True, False],  # after reject but not after accept: the first type that fits
+        },
+        orient="index",
+        columns=STATES,
+    )
+    assert site_type(used).to_dict() == {
+        "continued.cz": "continued",
+        "started.cz": "started",
+        "stopped.cz": "stopped",
+        "never.cz": "never",
+        "none.cz": "none after either choice",
+        "odd.cz": "started",
+    }

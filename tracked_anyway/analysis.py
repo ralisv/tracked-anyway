@@ -67,6 +67,13 @@ def before_after(visits: pd.DataFrame, column: str) -> pd.DataFrame:
     return wide.reset_index("choice", drop=True).reindex(columns=["before", "after"])
 
 
+def paired(visits: pd.DataFrame) -> pd.DataFrame:
+    """The visits of the sites with both branches in visits, one per state: the reject branch's first load stands
+    for before, then the visits after reject and after accept."""
+    both = visits.groupby("site")["choice"].transform("nunique") == 2
+    return visits.loc[both & ((visits["choice"] == "reject") | (visits["phase"] == "after"))]
+
+
 def confidence_interval(
     values: pd.Series, control: pd.Series | None = None, n: int = 2000, seed: int = 0
 ) -> tuple[float, float]:
