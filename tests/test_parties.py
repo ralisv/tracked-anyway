@@ -3,7 +3,7 @@ import json
 import pandas as pd
 import pytest
 
-from tracked_anyway.parties import domain, label, load, owner
+from tracked_anyway.parties import CZECH, domain, label, load, owner
 
 # A tiny DuckDuckGo list: Google under two names, a tracker blocked everywhere, and one blocked by rules.
 TDS = {
@@ -65,3 +65,12 @@ def test_labels_third_parties_and_tracker_requests(lists):
     assert labelled["third_party"].tolist() == [False, False] + [True] * 8 + [False]
     assert labelled["tracker"].tolist() == [False, False, True, False, True, False, True, False, False, True, False]
     assert labelled["categories"][2] == ["Advertising"] and labelled["categories"][9] == ["Audience Measurement"]
+
+
+def test_every_listed_party_has_a_source():
+    czech = json.loads(CZECH.read_text())
+    for domains in czech["owners"].values():
+        for name, url in domains.items():
+            assert url.startswith("https://"), name
+    for name, entry in czech["trackers"].items():
+        assert entry["source"].startswith("https://"), name

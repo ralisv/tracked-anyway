@@ -1,6 +1,7 @@
 """Third parties and trackers. A request's host belongs to a domain (the part one registers, by the
 public suffix list), the domain to an owner, and the request is a tracker request if DuckDuckGo's
-tracker list would block it. parties.json adds Czech owners and trackers that list misses.
+tracker list would block it. parties.json adds Czech owners and trackers that list misses, each
+with its source: a page that shows who owns the domain or what it tracks.
 
 The list is pinned to a commit of github.com/duckduckgo/tracker-blocklists (CC BY-NC-SA 4.0) and
 downloaded into data/ on first use. Run this to see the third-party domains neither list knows, the
