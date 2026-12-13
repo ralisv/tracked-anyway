@@ -1,5 +1,6 @@
 import pandas as pd
 from matplotlib.collections import LineCollection
+from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
 
 from tracked_anyway.plots import bars, dots, intervals
@@ -19,6 +20,18 @@ def test_groups_a_bar_per_column_named_in_column_order():
     assert ax.xaxis.get_major_formatter()(0.5, 0) == "50%"
 
 
+def test_colors_a_series_bar_by_its_row():
+    ax = bars(pd.Series({"a": 2, "b": 1}), "count", {"a": "#f47230", "b": "#00b894"}, ax=Figure().subplots())
+    assert [to_hex(bar.get_facecolor()) for bar in ax.patches][::-1] == ["#f47230", "#00b894"]
+
+
+def test_colors_an_interval_by_its_row():
+    data = pd.DataFrame({"value": [2.0, 4.0], "low": [1.0, 3.5], "high": [3.5, 5.0]}, index=["x", "y"])
+    ax = intervals(data, "points", colors={"x": "#f47230", "y": "#257de0"}, ax=Figure().subplots())
+    dots = [line for line in ax.lines if line.get_marker() == "o"]
+    assert [to_hex(dot.get_color()) for dot in dots] == ["#f47230", "#257de0"]
+
+
 def test_draws_a_dot_per_column_with_the_first_row_on_top():
     data = pd.DataFrame({"before": [0.4, 0.2], "after": [0.5, None]}, index=["x", "y"])
     ax = dots(data, {"before": "#8a8a8a", "after": "#f47230"}, "share", ax=Figure().subplots())
@@ -34,7 +47,6 @@ def test_draws_a_dot_on_its_interval_with_the_first_row_on_top_and_zero_in_view(
     ax = intervals(data, "points", ax=Figure().subplots())
     assert [label.get_text() for label in ax.get_yticklabels()] == ["x", "y"]
     assert ax.get_ylim()[0] > ax.get_ylim()[1]  # the y axis runs downwards
-    (lines,) = ax.collections  # the errorbar's lines, one per row
-    assert isinstance(lines, LineCollection)
-    assert [segment[:, 0].tolist() for segment in lines.get_segments()] == [[1.0, 3.5], [3.5, 5.0]]
+    lines = [c for c in ax.collections if isinstance(c, LineCollection)]  # each row's interval
+    assert [line.get_segments()[0][:, 0].tolist() for line in lines] == [[1.0, 3.5], [3.5, 5.0]]
     assert ax.get_xlim()[0] <= 0  # 0 is in view
