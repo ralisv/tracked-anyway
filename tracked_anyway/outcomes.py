@@ -4,20 +4,21 @@ the ID reaches a third party (as parties.label calls one) during that visit, in 
 - sent: a third party's tracking cookie goes out in the Cookie header of a request to a host within its domain;
 - shared: a piece of its value (cookies.pieces) is in the URL or POST body of a request to a third party.
   Only pieces that can single out a browser count: at least 8 long, with a digit, not a Unix time within
-  3 days of the visit, and in no other branch's cookies.
+  3 days of the visit, not part of a TCF consent string made within 3 days of it, and in no other branch's cookies.
 
 The receiver is the owner of the cookie's domain (sent) or of the request's host (shared). uses() searches the
 whole crawl once; analysis.per_visit then tells which visits used an ID.
 """
 
+import base64
 import re
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import pandas as pd
 
 from tracked_anyway import parties
 from tracked_anyway.analysis import VISIT
-from tracked_anyway.cookies import DAY, pieces
+from tracked_anyway.cookies import DAY
 
 MIN_PIECE_LENGTH = 8  # as Englehardt & Narayanan (2016)
 NEAR_DAYS = 3  # a Unix time this close to the visit is a time stamp, not an ID
@@ -38,16 +39,35 @@ def is_near_time(piece: str, start: float) -> bool:
     return match is not None and abs(int(match[1]) - start) < NEAR_DAYS * DAY
 
 
+def is_consent_string(text: str, start: float) -> bool:
+    """Whether text starts with an IAB TCF v2 consent string made within NEAR_DAYS of start (in seconds):
+    base64url whose first 6 bits, the version, are 2 and whose next 36 are when it was made, in tenths of a
+    second. Pages send it to ad tech in gdpr_consent=, but it holds only choices, a vendor list and times
+    (rounded to the day since TCF 2.2), so it is not an ID. The format:
+    github.com/InteractiveAdvertisingBureau/GDPR-Transparency-and-Consent-Framework"""
+    try:
+        bits = int.from_bytes(base64.urlsafe_b64decode(text[:8]), "big")
+    except ValueError:
+        return False
+    return bits >> 42 == 2 and abs((bits >> 6) % 2**36 / 10 - start) < NEAR_DAYS * DAY
+
+
 def id_pieces(cookies: pd.DataFrame, visits: pd.DataFrame) -> pd.DataFrame:
     """The pieces of each visit's tracking IDs that can single out its browser (see above): one row per visit,
     cookie (domain and name) and piece. cookies are the whole crawl's, from cookies.label; visits need start."""
-    rows = cookies[[*COOKIE, "tracking"]].assign(piece=cookies["value"].fillna("").map(pieces)).explode("piece")
+    # split at punctuation but dots, so a consent string and its segments stay one word
+    words = cookies["value"].fillna("").map(unquote).str.split(r"[^\w.-]+", regex=True)
+    rows = cookies[[*COOKIE, "tracking"]].assign(word=words).explode("word")
+    rows = rows.assign(piece=rows["word"].str.split(".")).explode("piece")
     rows = rows.loc[(rows["piece"].str.len() >= MIN_PIECE_LENGTH) & rows["piece"].str.contains(r"\d")]
     branch = pd.Series(rows["site"] + " " + rows["choice"])
     in_one_branch = branch.groupby(rows["piece"]).transform("nunique") == 1  # among all cookies, IDs or not
     starts = pd.to_datetime(visits.set_index(VISIT)["start"], utc=True).map(pd.Timestamp.timestamp)
     rows = rows.loc[in_one_branch & rows["tracking"]].join(starts, on=VISIT)
-    kept = [not is_near_time(piece, start) for piece, start in zip(rows["piece"], rows["start"], strict=True)]
+    kept = [
+        not is_near_time(piece, start) and not is_consent_string(word, start)
+        for piece, word, start in zip(rows["piece"], rows["word"], rows["start"], strict=True)
+    ]
     return rows.loc[kept, [*COOKIE, "piece"]].drop_duplicates()
 
 

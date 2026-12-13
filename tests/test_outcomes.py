@@ -2,7 +2,8 @@ import pandas as pd
 
 from tracked_anyway import parties
 from tracked_anyway.analysis import VISIT
-from tracked_anyway.outcomes import host_within, is_near_time, uses
+from tracked_anyway.cookies import DAY
+from tracked_anyway.outcomes import host_within, is_consent_string, is_near_time, uses
 
 START = "2026-12-09T20:00:00+00:00"  # 1796846400 in Unix time
 LISTS = {
@@ -10,6 +11,8 @@ LISTS = {
     "trackers": {},
 }
 REJECTED = ("a.cz", "reject", "after")  # the visit after reject on a.cz
+# a TCF consent string made on START's day, all refused: its core, then a segment of disclosed vendors
+CONSENT = "CQu9gQAQu9gQAAHACBCSCCFAAAAAAAAAAATIAAAAAAAA.ICWLS2ltLaW0tpbS2ltLaW0tpbS2ltLaW0tpbS2ltLaW0tpbS2ltLQ"
 
 
 def visits_of(*sites: str) -> pd.DataFrame:
@@ -117,6 +120,40 @@ def test_tells_time_stamps_in_seconds_milli_and_microseconds():
         assert is_near_time(piece, start), piece  # the first is 2.5 days before
     for piece in ["1796542067", "17968420671"]:  # 3.5 days before; 11 digits
         assert not is_near_time(piece, start), piece
+
+
+def test_skips_consent_strings_but_not_ids_next_to_them():
+    google, seedtag = "0f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0", "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9"
+    cookies = pd.DataFrame(
+        [  # site, choice, phase, domain, name, value, tracking
+            (*REJECTED, ".a.cz", "FCCDCF", f'[null,null,null,["{CONSENT}","1~"],null,"{google}"]', True),  # as Google's
+            (*REJECTED, ".a.cz", "st_uid", seedtag, True),
+            (*REJECTED, ".a.cz", "cid", "C3f9a8b7c6d5e4", True),  # a random ID that starts with C too
+        ],
+        columns=["site", "choice", "phase", "domain", "name", "value", "tracking"],
+    ).pipe(labelled, visits_of("a.cz"))
+    requests = pd.DataFrame(
+        [  # site, choice, phase, url, cookies sent
+            (*REJECTED, f"https://t.test/sync?gdpr_consent={CONSENT}{seedtag}", []),  # st_uid stuck onto it
+            (*REJECTED, "https://t.test/bid?c=C3f9a8b7c6d5e4", []),
+            (*REJECTED, f"https://u.test/fc?id={google}", []),
+        ],
+        columns=["site", "choice", "phase", "url", "cookies"],
+    )
+    assert uses(cookies, requests, POSTS.iloc[:0], visits_of("a.cz"), LISTS).drop(columns=VISIT).values.tolist() == [
+        [".a.cz", "FCCDCF", "shared", "u.test"],  # its random ID, but not its consent string sent to t.test
+        [".a.cz", "cid", "shared", "t.test"],
+        [".a.cz", "st_uid", "shared", "t.test"],
+    ]
+
+
+def test_tells_consent_strings():
+    made = 1796774400  # CONSENT's day, 2026-12-09 at 0:00 UTC
+    for text in [CONSENT, CONSENT.split(".")[0], "CQu9gQAQ"]:  # with its segment, its core, its first 8 characters
+        assert is_consent_string(text, made + 2.9 * DAY) and is_consent_string(text, made - 2.9 * DAY), text
+        assert not is_consent_string(text, made + 3.1 * DAY), text
+    for text in ["BQu9gQAQu9gQA", "C3f9a8b7c6d5e4", "CQu9g.AQu9gQA", "ČQu9gQAQu9gQA", "CQu9gQA", ""]:
+        assert not is_consent_string(text, made), text  # version 1, a random ID, not base64url, too short
 
 
 def test_handles_odd_values_hosts_and_bodies():
